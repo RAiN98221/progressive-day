@@ -1,4 +1,4 @@
-import { dayProgress } from "./clock.mjs";
+import { defaults, dayProgress, workdayProgress } from "./clock.mjs";
 
 const monitor = "theme-monitor.html";
 const monitorUrl = chrome.runtime.getURL(monitor);
@@ -33,7 +33,9 @@ async function updateIcon() {
   if (!await chrome.alarms.get(progressAlarm)) {
     await chrome.alarms.create(progressAlarm, { periodInMinutes: 1 });
   }
-  const { theme } = await chrome.storage.local.get({ theme: "system" });
+  const { theme, mode, schedule } = await chrome.storage.local.get({
+    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule
+  });
   const contexts = await chrome.runtime.getContexts({
     contextTypes: ["OFFSCREEN_DOCUMENT"],
     documentUrls: [monitorUrl]
@@ -51,7 +53,9 @@ async function updateIcon() {
   } else if (contexts.length) {
     await chrome.offscreen.closeDocument();
   }
-  const { percent } = dayProgress(new Date());
+  const now = new Date();
+  const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
+  const percent = Math.round(progress.percent ?? 0);
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });
@@ -67,7 +71,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === progressAlarm) refresh();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.theme) refresh();
+  if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();
 });
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "system-theme-changed" && sender.url === monitorUrl) refresh();

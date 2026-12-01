@@ -4,7 +4,7 @@ Detailed description
 
 See how much of your day or scheduled shift has passed, right from the Chrome toolbar.
 
-Day mode shows the current time with seconds, a midnight-to-midnight timeline, and an optional countdown to midnight. The toolbar ring refreshes about once a minute while Chrome is running.
+Day mode shows the current time with seconds, a midnight-to-midnight timeline, and an optional countdown to midnight. The toolbar ring follows your selected mode and refreshes about once a minute while Chrome is running.
 
 Workday mode shows progress through your scheduled shift and time until clock-out. Choose your workdays, set start and end times, and optionally pause progress during a scheduled break. Overnight shifts are supported.
 
