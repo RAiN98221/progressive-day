@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Progressive Day Settings</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="settings.mjs"></script>
+</head>
+<body class="settings">
+  <main>
+    <header><img src="icon.png" alt="" width="40" height="40"><h1>Progressive Day Settings</h1></header>
+    <form id="preferences">
+      <fieldset class="panel">
+        <legend>Schedule</legend>
+        <fieldset class="days">
+          <legend>Workdays</legend>
+          <label><input type="checkbox" name="days" value="1" aria-label="Monday"><span>Mon</span></label>
+          <label><input type="checkbox" name="days" value="2" aria-label="Tuesday"><span>Tue</span></label>
+          <label><input type="checkbox" name="days" value="3" aria-label="Wednesday"><span>Wed</span></label>
+          <label><input type="checkbox" name="days" value="4" aria-label="Thursday"><span>Thu</span></label>
+          <label><input type="checkbox" name="days" value="5" aria-label="Friday"><span>Fri</span></label>
+          <label><input type="checkbox" name="days" value="6" aria-label="Saturday"><span>Sat</span></label>
+          <label><input type="checkbox" name="days" value="0" aria-label="Sunday"><span>Sun</span></label>
+        </fieldset>
+        <label class="row">Start <input type="time" id="start" required></label>
+        <label class="row">End <input type="time" id="end" required></label>
+        <label class="row">Scheduled break <input type="checkbox" id="break-enabled" aria-describedby="break-hint"></label>
+        <p class="hint" id="break-hint">Pause workday progress during this time.</p>
+        <div id="break-times" hidden>
+          <label class="row">Break starts <input type="time" id="breakStart" disabled></label>
+          <label class="row">Break ends <input type="time" id="breakEnd" disabled></label>
+        </div>
+        <p id="preview" class="hint"></p>
+        <button class="primary" id="save-schedule" type="submit">Save schedule</button>
+        <p id="status" role="status"></p>
+      </fieldset>
+    </form>
+    <fieldset class="panel" id="appearance">
+      <legend>Appearance</legend>
+      <label class="row">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label class="row">Time format <select id="format"><option value="12">12-hour</option><option value="24">24-hour</option></select></label>
+      <label class="row">Show countdown <input id="countdown" type="checkbox"></label>
+      <p id="appearance-status" role="status"></p>
+    </fieldset>
+  </main>
+</body>
+</html>

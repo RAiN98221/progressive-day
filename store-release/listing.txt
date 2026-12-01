@@ -1,0 +1,29 @@
+Progressive Day – Day & Workday Clock
+
+Detailed description
+
+See how much of your day or scheduled shift has passed, right from the Chrome toolbar.
+
+Day mode shows the current time with seconds, a midnight-to-midnight timeline, and an optional countdown to midnight. The toolbar ring refreshes about once a minute while Chrome is running.
+
+Workday mode shows progress through your scheduled shift and time until clock-out. Choose your workdays, set start and end times, and optionally pause progress during a scheduled break. Overnight shifts are supported.
+
+Choose Light, Dark, or System appearance, along with a 12-hour or 24-hour clock. Progressive Day works offline. Your work schedule and preferences stay in Chrome's local extension storage.
+
+Single purpose
+
+Show elapsed and remaining time for the local day or a configured work shift from Chrome's toolbar.
+
+Permission justifications
+
+storage — Saves display preferences and the user's work schedule locally in Chrome.
+offscreen — Detects changes to the device color scheme so the toolbar icon follows the System theme even while the popup is closed.
+alarms — Refreshes the toolbar ring about once a minute while Chrome is running.
+
+Remote code
+
+The extension runs only code bundled in the submitted package.
+
+Reviewer instructions
+
+Open Progressive Day from Chrome's Extensions menu. Day mode opens without setup. Select Workday, click Set work hours, choose a schedule, and click Save schedule. Reopen the popup to see the shift state and progress. No account or credentials are required.

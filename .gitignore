@@ -1,0 +1,15 @@
+# Local editor and AI tooling
+/.vscode/
+/cline-test/
+/AI models/
+/local-coding-agent-setup-guide*.pdf
+/local_ai_coding_agent_recommended_setup.pdf
+
+# Downloaded dependencies and generated release packages
+*.zip
+
+# Local credentials and Chrome signing keys
+/.aws/
+.env
+.env.*
+*.pem

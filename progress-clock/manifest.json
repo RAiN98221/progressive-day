@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Progressive Day – Day & Workday Clock",
+  "version": "0.1.0",
+  "description": "See how much of today or your scheduled shift has passed.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "offscreen", "alarms"],
+  "background": { "service_worker": "toolbar.mjs", "type": "module" },
+  "action": {
+    "default_title": "Progressive Day",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "toolbar-light-16.png",
+      "24": "toolbar-light-24.png",
+      "32": "toolbar-light-32.png"
+    }
+  },
+  "icons": { "128": "icon.png" },
+  "options_page": "settings.html"
+}

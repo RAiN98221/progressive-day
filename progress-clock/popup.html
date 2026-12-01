@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Progressive Day</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body class="popup">
+  <header>
+    <h1>Progressive Day</h1>
+    <button id="settings" class="gear" title="Settings" aria-label="Open settings">⚙</button>
+  </header>
+  <fieldset class="modes">
+    <legend class="sr-only">Clock mode</legend>
+    <label><input type="radio" name="mode" value="day" checked><span>Day</span></label>
+    <label><input type="radio" name="mode" value="workday"><span>Workday</span></label>
+  </fieldset>
+  <main>
+    <time id="now"></time>
+    <p id="state" hidden></p>
+    <div id="progress" hidden>
+      <p class="reading"><strong id="percent"></strong> <span id="unit"></span></p>
+      <div id="meter" class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
+      <div id="scale" class="scale" aria-hidden="true">
+        <span>Midnight</span><span id="noon">Noon</span><span>Midnight</span>
+      </div>
+    </div>
+    <p id="countdown" class="countdown" hidden></p>
+    <button id="setup" class="primary" hidden>Set work hours</button>
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>
