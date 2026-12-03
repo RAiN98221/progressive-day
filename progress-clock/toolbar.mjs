@@ -22,11 +22,8 @@ function drawIcon(size, dark, percent) {
   context.arc(8, 8, 6, top, top + turn);
   context.stroke();
   if (percent > 0) {
-    const gradient = context.createConicGradient(top, 8, 8);
-    for (const [position, color] of progressColorStops(percent, dark)) {
-      gradient.addColorStop(position, color);
-    }
-    context.strokeStyle = gradient;
+    const stops = progressColorStops(percent, dark);
+    context.strokeStyle = stops[stops.length - 1][1];
     context.beginPath();
     context.arc(8, 8, 6, top, top + turn * percent / 100);
     context.stroke();
@@ -60,7 +57,7 @@ async function updateIcon() {
   }
   const now = new Date();
   const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
-  const percent = Math.round(progress.percent ?? 0);
+  const percent = progress.percent ?? 0;
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });

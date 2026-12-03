@@ -100,8 +100,8 @@ export function formatTime(time, hour12, { seconds = false } = {}) {
 export function progressColorStops(percent, dark) {
   const end = Math.max(0, Math.min(100, percent)) / 100;
   const palette = dark
-    ? [[39, 230, 204], [105, 177, 255], [190, 143, 255]]
-    : [[0, 118, 105], [29, 93, 191], [116, 58, 191]];
+    ? [[66, 133, 255], [161, 95, 235], [255, 69, 79]]
+    : [[29, 93, 191], [116, 58, 191], [197, 32, 52]];
   const positions = [0, 0.5].filter(position => position < end);
   positions.push(end);
   return positions.map(position => {
