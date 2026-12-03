@@ -1,4 +1,5 @@
-import { defaults, dayProgress, workdayProgress } from "./clock.mjs";
+import { defaults, dayProgress, workdayProgress, progressColorStops } from "./clock.mjs";
+import { alarmPrefix, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
 const monitor = "theme-monitor.html";
 const monitorUrl = chrome.runtime.getURL(monitor);
@@ -21,7 +22,11 @@ function drawIcon(size, dark, percent) {
   context.arc(8, 8, 6, top, top + turn);
   context.stroke();
   if (percent > 0) {
-    context.strokeStyle = dark ? "#27e6cc" : "#007669";
+    const gradient = context.createConicGradient(top, 8, 8);
+    for (const [position, color] of progressColorStops(percent, dark)) {
+      gradient.addColorStop(position, color);
+    }
+    context.strokeStyle = gradient;
     context.beginPath();
     context.arc(8, 8, 6, top, top + turn * percent / 100);
     context.stroke();
@@ -62,16 +67,56 @@ async function updateIcon() {
 }
 
 function refresh() {
-  updates = updates.then(updateIcon).catch(error => console.error("Could not update toolbar icon", error));
+  enqueue(updateIcon);
 }
 
-chrome.runtime.onInstalled.addListener(refresh);
-chrome.runtime.onStartup.addListener(refresh);
+function enqueue(operation) {
+  const result = updates.then(operation);
+  updates = result.catch(error => console.error("Progressive Day background operation failed", error));
+  return result;
+}
+
+async function playBeep() {
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
+  // Chrome allows one offscreen document. Restore theme monitoring after audio.
+  if (contexts.length) await chrome.offscreen.closeDocument();
+  try {
+    await chrome.offscreen.createDocument({
+      url: "alarm-audio.html",
+      reasons: ["AUDIO_PLAYBACK"],
+      justification: "Play the sound for a user-configured alarm."
+    });
+    try {
+      if (!await chrome.runtime.sendMessage({ type: "play-beep" })) throw new Error("Alarm audio could not play");
+    } finally {
+      await chrome.offscreen.closeDocument();
+    }
+  } finally {
+    refresh();
+  }
+}
+
+function initialize() {
+  enqueue(syncBeepAlarms);
+  refresh();
+}
+
+chrome.runtime.onInstalled.addListener(initialize);
+chrome.runtime.onStartup.addListener(initialize);
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === progressAlarm) refresh();
+  if (alarm.name.startsWith(alarmPrefix)) enqueue(async () => {
+    const time = alarm.name.slice(alarmPrefix.length);
+    const { alarmTimes } = await chrome.storage.local.get({ alarmTimes: [] });
+    if (!alarmTimes.includes(time)) return;
+    const now = new Date();
+    await chrome.alarms.create(alarm.name, { when: nextAlarmTime(time, now) });
+    if (now - alarm.scheduledTime <= 5 * 60 * 1000) await playBeep();
+  });
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();
+  if (area === "local" && changes.alarmTimes) enqueue(syncBeepAlarms);
 });
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "system-theme-changed" && sender.url === monitorUrl) refresh();

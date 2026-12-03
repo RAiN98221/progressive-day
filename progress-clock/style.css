@@ -92,4 +92,14 @@ header { display: flex; align-items: center; gap: 12px; }
 .row input[type=checkbox] { width: 18px; height: 18px; }
 .hint, [role=status] { color: var(--muted); }
 #preview { margin: 12px 0; }
+.alarm-list { margin: 0; padding: 0; list-style: none; }
+.alarm-list li {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; min-height: 44px; border-top: 1px solid var(--track);
+}
+.alarm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.secondary {
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: var(--text);
+}
 [role=status]:not(:empty) { margin-top: 8px; }

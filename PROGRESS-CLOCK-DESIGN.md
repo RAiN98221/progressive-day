@@ -57,6 +57,10 @@ The workday bar measures elapsed scheduled work divided by total scheduled work,
 
 For overnight shifts, the selected weekday is the start day. A Friday 10 PM to Saturday 6 AM shift remains active on Saturday morning. Reject equal start and end times, invalid break ranges and schedules without a workday. Resolve times in the browser's local timezone and calculate from actual timestamps so the bar and countdown follow midnight and daylight saving changes.
 
+## Daily alarms
+
+Settings supports multiple local alarm times, each repeating daily. Users can remove an alarm or test the bundled two-tone beep. Chrome plays the beep with the popup closed. A delayed alarm can play within five minutes of its scheduled time. Older missed alarms are skipped.
+
 ## Delivery and validation
 
 To install the local build, open `chrome://extensions`, enable **Developer mode**, and select the `progress-clock` folder using **Load unpacked**. Pin **Progressive Day** from the Extensions menu for direct toolbar access.

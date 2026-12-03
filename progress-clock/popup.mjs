@@ -1,6 +1,7 @@
-import { defaults, dayProgress, workdayProgress, duration, formatTime } from "./clock.mjs";
+import { defaults, dayProgress, workdayProgress, duration, formatTime, progressColorStops } from "./clock.mjs";
 
 const byId = id => document.getElementById(id);
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const controls = [...document.querySelectorAll("input[name=mode]")];
 let preferences = { ...defaults };
 const states = { setup: "Set a schedule to see workday progress", break: "On break",
@@ -37,7 +38,16 @@ function render() {
   byId("unit").textContent = day ? "of today" : "of shift";
   byId("meter").setAttribute("aria-label", day ? "Day progress" : "Workday progress");
   byId("meter").setAttribute("aria-valuenow", percent);
-  byId("fill").style.width = `${percent}%`;
+  const fill = byId("fill");
+  fill.style.width = `${percent}%`;
+  const dark = preferences.theme === "dark" || (preferences.theme === "system" && systemDark.matches);
+  if (percent > 0) {
+    const stops = progressColorStops(percent, dark);
+    fill.style.backgroundImage = `linear-gradient(to right, ${stops.map(([position, color]) =>
+      `${color} ${position * 10000 / percent}%`).join(", ")})`;
+  } else {
+    fill.style.removeProperty("background-image");
+  }
   byId("scale").hidden = !day;
   if (day) byId("noon").style.left = `${result.noon}%`;
   byId("countdown").textContent = message;
@@ -67,6 +77,7 @@ try {
 render();
 setInterval(render, 1000);
 window.addEventListener("focus", render);
+systemDark.addEventListener("change", render);
 
 for (const control of controls) {
   control.addEventListener("change", async () => {

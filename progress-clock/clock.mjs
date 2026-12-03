@@ -1,5 +1,5 @@
 export const defaults = {
-  mode: "day", theme: "system", hour12: true, countdown: true, schedule: null
+  mode: "day", theme: "system", hour12: true, countdown: true, schedule: null, alarmTimes: []
 };
 
 export const suggestedSchedule = {
@@ -95,4 +95,20 @@ export function formatTime(time, hour12, { seconds = false } = {}) {
     hour: "numeric", minute: "2-digit", second: seconds ? "2-digit" : undefined,
     hourCycle: hour12 ? "h12" : "h23"
   }).format(time);
+}
+
+export function progressColorStops(percent, dark) {
+  const end = Math.max(0, Math.min(100, percent)) / 100;
+  const palette = dark
+    ? [[39, 230, 204], [105, 177, 255], [190, 143, 255]]
+    : [[0, 118, 105], [29, 93, 191], [116, 58, 191]];
+  const positions = [0, 0.5].filter(position => position < end);
+  positions.push(end);
+  return positions.map(position => {
+    const segment = position < 0.5 ? 0 : 1;
+    const mix = position * 2 - segment;
+    const channels = palette[segment].map((channel, index) =>
+      Math.round(channel + (palette[segment + 1][index] - channel) * mix));
+    return [position, `rgb(${channels.join(", ")})`];
+  });
 }

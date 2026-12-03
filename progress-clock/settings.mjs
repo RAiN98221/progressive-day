@@ -1,5 +1,7 @@
 import { defaults, suggestedSchedule, scheduleError, formatTime } from "./clock.mjs";
 
+import { alarmSounds, defaultAlarmSound } from "./alarms.mjs";
+
 const byId = id => document.getElementById(id);
 const days = [...document.querySelectorAll("input[name=days]")];
 const form = byId("preferences");
@@ -88,6 +90,7 @@ byId("appearance").addEventListener("change", () => {
   const values = { theme: theme.value, hour12: format.value === "12", countdown: countdown.checked };
   document.documentElement.dataset.theme = values.theme;
   updatePreview();
+  renderAlarms();
   appearanceWrites = appearanceWrites.then(async () => {
     const feedback = byId("appearance-status");
     try {
@@ -98,3 +101,108 @@ byId("appearance").addEventListener("change", () => {
     }
   });
 });
+
+const alarmForm = byId("alarm-form");
+const alarmHour = byId("alarm-hour");
+const alarmMinute = byId("alarm-minute");
+
+for (const [select, count] of [[alarmHour, 24], [alarmMinute, 60]]) {
+  for (let index = 0; index < count; index++) {
+    const value = String(index).padStart(2, "0");
+    select.add(new Option(value, value));
+  }
+}
+
+function selectedAlarmTime() {
+  return alarmHour.value && alarmMinute.value ? `${alarmHour.value}:${alarmMinute.value}` : "";
+}
+const alarmStatus = byId("alarm-status");
+const testBeep = byId("test-beep");
+const soundSelect = byId("alarm-sound");
+for (const { id, label } of alarmSounds) soundSelect.add(new Option(label, id));
+const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound });
+soundSelect.value = alarmSounds.some(({ id }) => id === alarmSound) ? alarmSound : defaultAlarmSound;
+
+soundSelect.addEventListener("change", async () => {
+  soundSelect.disabled = true;
+  try {
+    await chrome.storage.local.set({ alarmSound: soundSelect.value });
+    alarmStatus.textContent = "Alarm sound saved.";
+  } catch {
+    const saved = await chrome.storage.local.get({ alarmSound: defaultAlarmSound }).catch(() => ({ alarmSound: defaultAlarmSound }));
+    soundSelect.value = alarmSounds.some(({ id }) => id === saved.alarmSound) ? saved.alarmSound : defaultAlarmSound;
+    alarmStatus.textContent = "The alarm sound couldn’t be saved. Try again.";
+  } finally {
+    soundSelect.disabled = false;
+  }
+});
+
+let alarmTimes = preferences.alarmTimes;
+let alarmWrites = Promise.resolve();
+
+function renderAlarms() {
+  const list = byId("alarm-list");
+  list.replaceChildren();
+  for (const time of alarmTimes) {
+    const [hours, minutes] = time.split(":").map(Number);
+    const label = formatTime(new Date(2000, 0, 1, hours, minutes), format.value === "12");
+    const row = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.className = "secondary";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${label} alarm`);
+    remove.addEventListener("click", () => saveAlarm(time, false));
+    row.append(label, remove);
+    list.append(row);
+  }
+}
+
+function saveAlarm(time, add) {
+  alarmWrites = alarmWrites.then(async () => {
+    try {
+      const saved = await chrome.storage.local.get({ alarmTimes: [] });
+      if (add && saved.alarmTimes.includes(time)) {
+        alarmStatus.textContent = "An alarm already exists at that time.";
+        return;
+      }
+      const next = add ? [...saved.alarmTimes, time].sort() : saved.alarmTimes.filter(value => value !== time);
+      await chrome.storage.local.set({ alarmTimes: next });
+      alarmTimes = next;
+      renderAlarms();
+      if (add && selectedAlarmTime() === time) {
+        alarmHour.value = "";
+        alarmMinute.value = "";
+      }
+      alarmStatus.textContent = add ? "Alarm saved." : "Alarm removed.";
+      if (!add) alarmHour.focus();
+    } catch {
+      alarmStatus.textContent = "The alarm couldn’t be updated. Try again.";
+    }
+  });
+}
+
+alarmForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const time = selectedAlarmTime();
+  if (time) saveAlarm(time, true);
+});
+testBeep.addEventListener("click", async () => {
+  testBeep.disabled = true;
+  try {
+    const { file } = alarmSounds.find(({ id }) => id === soundSelect.value) ?? alarmSounds[0];
+    const audio = new Audio(chrome.runtime.getURL(file));
+    await audio.play();
+    alarmStatus.textContent = "Test beep playing.";
+  } catch {
+    alarmStatus.textContent = "The test beep couldn’t play.";
+  } finally {
+    testBeep.disabled = false;
+  }
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.alarmTimes) return;
+  alarmTimes = changes.alarmTimes.newValue ?? [];
+  renderAlarms();
+});
+renderAlarms();

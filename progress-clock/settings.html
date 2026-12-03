@@ -36,6 +36,26 @@
         <p id="status" role="status"></p>
       </fieldset>
     </form>
+    <form id="alarm-form">
+      <fieldset class="panel">
+        <legend>Daily alarms</legend>
+        <p class="hint">Alarms repeat at the selected local times while Chrome is running.</p>
+        <ul id="alarm-list" class="alarm-list" aria-label="Saved alarms"></ul>
+        <div class="row">
+          <span id="alarm-time-label">Alarm time (24-hour)</span>
+          <div role="group" aria-labelledby="alarm-time-label">
+            <select id="alarm-hour" aria-label="Alarm hour" required><option value="">Hour</option></select>
+            <select id="alarm-minute" aria-label="Alarm minute" required><option value="">Minute</option></select>
+          </div>
+        </div>
+        <label class="row">Alarm sound <select id="alarm-sound"></select></label>
+        <div class="alarm-actions">
+          <button class="primary" type="submit">Add alarm</button>
+          <button class="secondary" type="button" id="test-beep">Test beep</button>
+        </div>
+        <p id="alarm-status" role="status"></p>
+      </fieldset>
+    </form>
     <fieldset class="panel" id="appearance">
       <legend>Appearance</legend>
       <label class="row">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
