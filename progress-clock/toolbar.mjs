@@ -22,6 +22,7 @@ function drawIcon(size, dark, percent) {
   context.arc(8, 8, 6, top, top + turn);
   context.stroke();
   if (percent > 0) {
+    // A solid ring in the current progress colour (the gradient's end stop).
     const stops = progressColorStops(percent, dark);
     context.strokeStyle = stops[stops.length - 1][1];
     context.beginPath();
@@ -57,7 +58,8 @@ async function updateIcon() {
   }
   const now = new Date();
   const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
-  const percent = progress.percent ?? 0;
+  // Round like the popup so both show the same value and colour.
+  const percent = Math.round(Math.max(0, Math.min(100, progress.percent ?? 0)));
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });
