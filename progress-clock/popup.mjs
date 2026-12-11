@@ -1,22 +1,105 @@
-import { defaults, dayProgress, workdayProgress, duration, formatTime, progressColorStops } from "./clock.mjs";
+import {
+  defaults, dayProgress, workdayProgress, scheduledShifts, duration, formatTime,
+  progressColor, timelineBlocksFor, scaleMarks, alarmsBetween
+} from "./clock.mjs";
 
 const byId = id => document.getElementById(id);
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const controls = [...document.querySelectorAll("input[name=mode]")];
 let preferences = { ...defaults };
-const states = { setup: "Set a schedule to see workday progress", break: "On break",
-  before: "Work hasn’t started", finished: "Shift complete", off: "Day off" };
+const states = { setup: "Set a schedule to see workday progress", before: "Before work",
+  finished: "Shift complete", off: "Day off" };
+// Below this many pixels per hour the scale keeps hour labels and half-hour ticks only.
+const fineScale = 30;
+
+function element(tag, className, left) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (left !== undefined) node.style.left = `${left}%`;
+  return node;
+}
+
+function drawScale(from, to, now, { fold, alarms }) {
+  const position = time => 100 * (time - from) / (to - from);
+  const perHour = byId("meter").clientWidth * 3600000 / (to - from);
+  const fine = fold && perHour >= fineScale;
+  const edge = time => fold && (time === from || time === to);
+  const nodes = [];
+  for (const mark of scaleMarks(from, to, fine ? 10 : 30)) {
+    const kind = mark.minute === 0 ? "hour" : mark.minute === 30 ? "half" : "minor";
+    const tick = element("span", `tick ${kind}`, position(mark.time));
+    tick.classList.toggle("past", mark.time <= now);
+    tick.classList.toggle("edge", edge(mark.time));
+    nodes.push(tick);
+    if (kind === "half" && fine) {
+      const half = element("span", "label half", position(mark.time));
+      half.textContent = ":30";
+      half.classList.toggle("past", mark.time <= now);
+      nodes.push(half);
+    }
+  }
+  for (const mark of scaleMarks(from, to, 60)) {
+    const label = element("span", "label", position(mark.time));
+    // The span's closing midnight reads 24, like the end of a ruler.
+    label.textContent = mark.time === to && mark.hour === 0 ? "24" : String(mark.hour);
+    label.classList.toggle("past", mark.time <= now);
+    label.classList.toggle("edge", edge(mark.time));
+    label.classList.toggle("alarm", alarms.includes(mark.time));
+    nodes.push(label);
+  }
+  for (const alarm of alarms) nodes.push(element("span", "tick alarm", position(alarm)));
+  byId("scale").classList.toggle("dense", perHour < 16);
+  byId("scale").replaceChildren(...nodes);
+}
+
+function drawBlocks(blocks, dark) {
+  byId("meter").replaceChildren(...blocks.map(block => {
+    const node = element("span", "block");
+    if (block.paused) {
+      node.classList.add("paused");
+      node.classList.toggle("lit", block.lit > 0);
+      node.classList.toggle("now", block.current);
+      return node;
+    }
+    const fill = node.appendChild(element("span", "fill"));
+    fill.style.background = progressColor(block.color, dark);
+    fill.style.opacity = block.current ? 0.3 + 0.7 * block.lit : block.lit >= 1 ? 1 : 0;
+    return node;
+  }));
+}
+
+// Day mode: a thin line under the bar for each shift overlapping today.
+function drawShiftLine(from, to, now) {
+  const position = time => 100 * (time - from) / (to - from);
+  const nodes = [];
+  for (const { start, end, pause } of scheduledShifts(now, preferences.schedule)) {
+    if (end <= from || start >= to) continue;
+    const pieces = pause ? [[start, pause[0], ""], [pause[0], pause[1], " pause"], [pause[1], end, ""]] : [[start, end, ""]];
+    for (const [a, b, kind] of pieces) {
+      const left = Math.max(from, a), right = Math.min(to, b);
+      if (right <= left) continue;
+      const segment = element("span", `segment${kind}`, position(left));
+      segment.style.width = `${position(right) - position(left)}%`;
+      nodes.push(segment);
+    }
+    for (const time of [start, end]) if (time >= from && time <= to) nodes.push(element("span", "cap", position(time)));
+  }
+  byId("shift-line").replaceChildren(...nodes);
+  byId("shift-line").hidden = !nodes.length;
+  return nodes.length > 0;
+}
 
 function render() {
   const now = new Date();
   const day = preferences.mode !== "workday";
+  const dark = preferences.theme === "dark" || (preferences.theme === "system" && systemDark.matches);
   const time = value => formatTime(value, preferences.hour12);
   const result = day ? dayProgress(now) : workdayProgress(now, preferences.schedule);
   const remaining = value => duration(value - now);
   let message = "";
   if (day) message = `${remaining(result.end)} until midnight`;
   else if (result.state === "working") message = `${remaining(result.end)} until ${time(result.end)}`;
-  else if (result.state === "break") message = `Resumes in ${remaining(result.resume)}`;
+  else if (result.state === "break") message = `Resumes in ${remaining(result.resume)} · clock-out ${time(result.end)}`;
   else if (result.next) {
     const next = new Date(result.next);
     const sameDay = next.toDateString() === now.toDateString();
@@ -26,30 +109,38 @@ function render() {
   }
   document.documentElement.dataset.theme = preferences.theme;
   controls.forEach(control => { control.checked = control.value === preferences.mode; });
-  byId("now").textContent = formatTime(now, preferences.hour12, { seconds: true });
+  byId("now").textContent = time(now);
   byId("now").dateTime = now.toISOString();
-  const state = states[result.state];
-  byId("state").hidden = !state;
-  byId("state").textContent = state ?? "";
-  byId("setup").hidden = result.state !== "setup";
-  byId("progress").hidden = result.percent === undefined;
+
+  const showPercent = day || result.state === "working" || result.state === "break";
   const percent = Math.round(result.percent ?? 0);
+  byId("summary").hidden = !showPercent;
   byId("percent").textContent = `${percent}%`;
   byId("unit").textContent = day ? "of today" : "of shift";
-  byId("meter").setAttribute("aria-label", day ? "Day progress" : "Workday progress");
-  byId("meter").setAttribute("aria-valuenow", percent);
-  const fill = byId("fill");
-  fill.style.width = `${percent}%`;
-  const dark = preferences.theme === "dark" || (preferences.theme === "system" && systemDark.matches);
-  if (percent > 0) {
-    const stops = progressColorStops(percent, dark);
-    fill.style.backgroundImage = `linear-gradient(to right, ${stops.map(([position, color]) =>
-      `${color} ${position * 10000 / percent}%`).join(", ")})`;
-  } else {
-    fill.style.removeProperty("background-image");
+  byId("paused").hidden = result.state !== "break";
+  byId("state").hidden = showPercent;
+  byId("state").textContent = states[result.state] ?? "";
+  byId("setup").hidden = result.state !== "setup";
+
+  const range = day ? [result.start, result.end] : result.shift && [result.shift.start, result.shift.end];
+  byId("timeline").hidden = !range;
+  let shiftShown = false, alarmShown = false;
+  if (range) {
+    const [from, to] = range;
+    const alarms = alarmsBetween(preferences.alarmTimes, from, to);
+    alarmShown = alarms.length > 0;
+    drawScale(from, to, now, { fold: !day, alarms });
+    drawBlocks(timelineBlocksFor(now, from, to, day ? null : result.shift.pause), dark);
+    shiftShown = day ? drawShiftLine(from, to, now) : true;
+    if (!day) byId("shift-line").hidden = true;
+    const meter = byId("meter");
+    meter.setAttribute("aria-label", day ? "Day progress" : "Workday progress");
+    meter.setAttribute("aria-valuenow", percent);
   }
-  byId("scale").hidden = !day;
-  if (day) byId("noon").style.left = `${result.noon}%`;
+  byId("key").hidden = !shiftShown && !alarmShown;
+  byId("key-shift").hidden = !shiftShown;
+  byId("key-shift-label").textContent = day ? "Shift" : "Clock-in / out";
+  byId("key-alarm").hidden = !alarmShown;
   byId("countdown").textContent = message;
   byId("countdown").hidden = !preferences.countdown || !message;
 }
