@@ -39,22 +39,22 @@ async function updateIcon() {
   const { theme, mode, schedule } = await chrome.storage.local.get({
     theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule
   });
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: ["OFFSCREEN_DOCUMENT"],
-    documentUrls: [monitorUrl]
-  });
+  // Chrome allows one offscreen document. Look at whichever is open, not just
+  // the theme monitor: an alarm-audio document can be left behind if the worker
+  // stopped during playback, and creating the monitor would then throw.
+  const [offscreen] = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
+  const monitorOpen = offscreen?.documentUrl === monitorUrl;
+  if (offscreen && (!monitorOpen || theme !== "system")) await chrome.offscreen.closeDocument();
   let dark = theme === "dark";
   if (theme === "system") {
-    if (!contexts.length) {
+    if (!monitorOpen) {
       await chrome.offscreen.createDocument({
         url: monitor,
         reasons: ["MATCH_MEDIA"],
         justification: "Match the toolbar icon to the system color scheme."
       });
     }
-    dark = await chrome.runtime.sendMessage({ type: "read-system-theme" });
-  } else if (contexts.length) {
-    await chrome.offscreen.closeDocument();
+    dark = await readSystemTheme();
   }
   const now = new Date();
   const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
@@ -65,13 +65,33 @@ async function updateIcon() {
   });
 }
 
+// The monitor can miss the first message while its script is still loading, so
+// retry briefly, then fall back to light rather than failing the icon update.
+async function readSystemTheme() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const dark = await chrome.runtime.sendMessage({ type: "read-system-theme" });
+      if (typeof dark === "boolean") return dark;
+    } catch {
+      // No listener yet; wait and retry.
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  console.warn("Progressive Day could not read the system color scheme; using light");
+  return false;
+}
+
 function refresh() {
   enqueue(updateIcon);
 }
 
-function enqueue(operation) {
+function enqueue(operation, label = operation.name) {
   const result = updates.then(operation);
-  updates = result.catch(error => console.error("Progressive Day background operation failed", error));
+  // Log the original message and stack: the Errors page otherwise points only
+  // at this line, which hides where the failure happened.
+  updates = result.catch(error => console.error(
+    `Progressive Day ${label || "background operation"} failed: ${error?.message ?? error}\n${error?.stack ?? ""}`
+  ));
   return result;
 }
 
@@ -111,7 +131,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
     const now = new Date();
     await chrome.alarms.create(alarm.name, { when: nextAlarmTime(time, now) });
     if (now - alarm.scheduledTime <= 5 * 60 * 1000) await playBeep();
-  });
+  }, `alarm ${alarm.name}`);
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();
