@@ -1,5 +1,5 @@
-import { defaults, dayProgress, workdayProgress, progressColorStops } from "./clock.mjs";
-import { alarmPrefix, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
+import { defaults, dayProgress, workdayProgress, progressColorStops, duration, formatTime } from "./clock.mjs";
+import { alarmPrefix, alarmSounds, defaultAlarmSound, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
 const monitor = "theme-monitor.html";
 const monitorUrl = chrome.runtime.getURL(monitor);
@@ -106,12 +106,59 @@ async function playBeep() {
       justification: "Play the sound for a user-configured alarm."
     });
     try {
-      if (!await chrome.runtime.sendMessage({ type: "play-beep" })) throw new Error("Alarm audio could not play");
+      const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound });
+      const file = (alarmSounds.find(({ id }) => id === alarmSound) ?? alarmSounds[0]).file;
+      if (!await chrome.runtime.sendMessage({ type: "play-beep", file })) throw new Error("Alarm audio could not play");
     } finally {
       await chrome.offscreen.closeDocument();
     }
   } finally {
     refresh();
+  }
+}
+
+// A one-line summary like the popup caption, e.g. "60% of today · 9h 36m until midnight".
+function alarmSummary(now, mode, schedule, hour12) {
+  if (mode !== "workday") {
+    const { percent, end } = dayProgress(now);
+    return `${Math.round(percent)}% of today · ${duration(end - now)} until midnight`;
+  }
+  const progress = workdayProgress(now, schedule);
+  if (progress.state === "working" || progress.state === "break") {
+    return `${Math.round(progress.percent)}% of shift · ${duration(progress.end - now)} until ${formatTime(progress.end, hour12)}`;
+  }
+  if (progress.state === "finished") return "Shift complete";
+  return progress.next ? `Next shift starts ${formatTime(progress.next, hour12)}` : "No shift scheduled";
+}
+
+// Show a desktop notification for the alarm, and open the popup too when a
+// Chrome window is in front. openPopup rejects without a focused window (and
+// before Chrome 127), so it is best effort; the notification always shows.
+async function showAlarm(name, scheduledTime) {
+  const { mode, schedule, hour12 } = await chrome.storage.local.get({
+    mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12
+  });
+  await chrome.notifications.create(name, {
+    type: "basic",
+    iconUrl: "icon.png",
+    title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
+    message: alarmSummary(new Date(), mode, schedule, hour12),
+    buttons: [{ title: "Dismiss" }],
+    requireInteraction: true,
+    silent: true // The alarm sound plays separately.
+  });
+  await chrome.action.openPopup().catch(() => {});
+}
+
+// Bring Chrome forward and open the popup when the notification is clicked.
+async function openPopupFromNotification(id) {
+  await chrome.notifications.clear(id);
+  try {
+    const window = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+    await chrome.windows.update(window.id, { focused: true });
+    await chrome.action.openPopup({ windowId: window.id });
+  } catch {
+    // No browser window to open it in, or this Chrome can't open popups.
   }
 }
 
@@ -130,8 +177,20 @@ chrome.alarms.onAlarm.addListener(alarm => {
     if (!alarmTimes.includes(time)) return;
     const now = new Date();
     await chrome.alarms.create(alarm.name, { when: nextAlarmTime(time, now) });
-    if (now - alarm.scheduledTime <= 5 * 60 * 1000) await playBeep();
+    if (now - alarm.scheduledTime > 5 * 60 * 1000) return;
+    try {
+      await showAlarm(alarm.name, alarm.scheduledTime);
+    } finally {
+      // A notification failure must not stop the sound.
+      await playBeep();
+    }
   }, `alarm ${alarm.name}`);
+});
+chrome.notifications.onClicked.addListener(id => {
+  if (id.startsWith(alarmPrefix)) openPopupFromNotification(id);
+});
+chrome.notifications.onButtonClicked.addListener(id => {
+  if (id.startsWith(alarmPrefix)) chrome.notifications.clear(id);
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();

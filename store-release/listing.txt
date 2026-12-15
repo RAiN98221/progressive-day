@@ -8,7 +8,7 @@ Day mode shows today as a ruler-style bar of 48 half-hour blocks with every hour
 
 Workday mode folds the bar to your scheduled shift, with clock-in and clock-out highlighted and any break striped, and shows time until clock-out. Choose your workdays, set start and end times, and optionally pause progress during a scheduled break. Overnight shifts are supported.
 
-Set daily alarms in Settings to hear a short beep at chosen local times while Chrome is running.
+Set daily alarms in Settings to hear a short beep at chosen local times while Chrome is running. Each alarm also shows a desktop notification with your current progress, and opens the popup if Chrome is in front.
 
 Choose Light, Dark, or System appearance, along with a 12-hour or 24-hour clock. Progressive Day works offline. Your work schedule and preferences stay in Chrome's local extension storage.
 
@@ -21,6 +21,7 @@ Permission justifications
 storage — Saves display preferences, work schedules, and alarm times locally in Chrome.
 offscreen — Detects the device color scheme and plays the bundled beep for user-configured alarms while the popup is closed.
 alarms — Schedules user-configured daily alarms and refreshes the toolbar ring about once a minute while Chrome is running.
+notifications — Shows a desktop notification when a user-configured alarm fires, with the alarm time and current progress.
 
 Remote code
 

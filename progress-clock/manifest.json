@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "description": "See how much of today or your scheduled shift has passed.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "offscreen", "alarms"],
+  "permissions": ["storage", "offscreen", "alarms", "notifications"],
   "background": { "service_worker": "toolbar.mjs", "type": "module" },
   "action": {
     "default_title": "Progressive Day",

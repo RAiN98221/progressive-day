@@ -77,7 +77,7 @@ For overnight shifts, the selected weekday is the start day. A Friday 10 PM to S
 
 ## Daily alarms
 
-Settings supports multiple local alarm times, each repeating daily. Users can remove an alarm or test the bundled two-tone beep. Chrome plays the beep with the popup closed. A delayed alarm can play within five minutes of its scheduled time. Older missed alarms are skipped.
+Settings supports multiple local alarm times, each repeating daily. Users can remove an alarm or test the bundled two-tone beep. Chrome plays the beep with the popup closed. When an alarm fires, a desktop notification shows the alarm time and a one-line progress summary for the selected mode, such as **60% of today · 9h 36m until midnight**. It stays until the user clicks **Dismiss** or closes it. Clicking it brings Chrome forward and opens the popup. If a Chrome window is in front when the alarm fires, the popup also opens directly. This needs Chrome 127 or later, and older versions show only the notification. A delayed alarm can play within five minutes of its scheduled time. Older missed alarms are skipped.
 
 ## Delivery and validation
 
