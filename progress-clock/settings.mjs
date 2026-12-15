@@ -11,6 +11,39 @@ const countdown = byId("countdown");
 const breakEnabled = byId("break-enabled");
 const status = byId("status");
 
+// Sidebar: version, a link to the extension's Chrome page, and the nav link
+// of the section in view marked as current.
+byId("version").textContent = `Version ${chrome.runtime.getManifest().version}`;
+byId("manage").addEventListener("click", () => {
+  chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+});
+const navLinks = [...document.querySelectorAll(".sidebar nav a")];
+// The current section is the last one whose top has passed 40% of the window,
+// or the last section once the page is scrolled to the bottom. A clicked link
+// stays current until the user scrolls by hand, because a short last section
+// can't scroll to the top.
+let clicked = null;
+function markCurrent() {
+  const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+  let current = navLinks[0];
+  for (const link of navLinks) {
+    if (byId(link.hash.slice(1)).getBoundingClientRect().top <= innerHeight * 0.4) current = link;
+  }
+  if (atBottom) current = navLinks.at(-1);
+  current = clicked ?? current;
+  for (const link of navLinks) {
+    if (link === current) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+}
+for (const link of navLinks) link.addEventListener("click", () => { clicked = link; markCurrent(); });
+for (const type of ["wheel", "touchstart", "keydown"]) {
+  addEventListener(type, () => { clicked = null; }, { passive: true });
+}
+addEventListener("scroll", markCurrent, { passive: true });
+addEventListener("resize", markCurrent);
+markCurrent();
+
 function readSchedule() {
   return {
     days: days.filter(day => day.checked).map(day => Number(day.value)),

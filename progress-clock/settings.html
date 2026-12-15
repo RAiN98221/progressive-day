@@ -8,11 +8,44 @@
   <script type="module" src="settings.mjs"></script>
 </head>
 <body class="settings">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="icon.png" alt="" width="34" height="34">
+      <div><strong>Progressive Day</strong><span>Settings</span></div>
+    </div>
+    <nav aria-label="Settings sections">
+      <a href="#schedule">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+        Schedule
+      </a>
+      <a href="#alarms">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        Alarms
+      </a>
+      <a href="#appearance">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.7 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2a5.6 5.6 0 0 0 5.4-5.5C22 6 17.5 2 12 2z"/></svg>
+        Appearance
+      </a>
+    </nav>
+    <footer>
+      <span id="version"></span>
+      <button type="button" id="manage" class="link">
+        Manage in Chrome
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+      </button>
+    </footer>
+  </aside>
   <main>
-    <header><img src="icon.png" alt="" width="40" height="40"><h1>Progressive Day Settings</h1></header>
-    <form id="preferences">
-      <fieldset class="panel">
-        <legend>Schedule</legend>
+    <header>
+      <h1>Progressive Day Settings</h1>
+      <p>Your work schedule, alarms and appearance.</p>
+    </header>
+    <section id="schedule" class="card" aria-labelledby="schedule-title">
+      <div class="card-head">
+        <span class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></span>
+        <div><h2 id="schedule-title">Schedule</h2><p>Workdays, hours and an optional break for Workday mode.</p></div>
+      </div>
+      <form id="preferences">
         <fieldset class="days">
           <legend>Workdays</legend>
           <label><input type="checkbox" name="days" value="1" aria-label="Monday"><span>Mon</span></label>
@@ -44,12 +77,14 @@
         </section>
         <button class="primary" id="save-schedule" type="submit">Save schedule</button>
         <p id="status" role="status"></p>
-      </fieldset>
-    </form>
-    <form id="alarm-form">
-      <fieldset class="panel">
-        <legend>Daily alarms</legend>
-        <p class="hint">Alarms repeat at the selected local times while Chrome is running.</p>
+      </form>
+    </section>
+    <section id="alarms" class="card" aria-labelledby="alarms-title">
+      <div class="card-head">
+        <span class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+        <div><h2 id="alarms-title">Daily alarms</h2><p>Each alarm plays a sound, shows a notification and opens the popup while Chrome is running.</p></div>
+      </div>
+      <form id="alarm-form">
         <ul id="alarm-list" class="alarm-list" aria-label="Saved alarms"></ul>
         <div class="row">
           <span id="alarm-time-label">Alarm time (24-hour)</span>
@@ -64,15 +99,18 @@
           <button class="secondary" type="button" id="test-beep">Test beep</button>
         </div>
         <p id="alarm-status" role="status"></p>
-      </fieldset>
-    </form>
-    <fieldset class="panel" id="appearance">
-      <legend>Appearance</legend>
+      </form>
+    </section>
+    <section id="appearance" class="card" aria-labelledby="appearance-title">
+      <div class="card-head">
+        <span class="tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.7 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2a5.6 5.6 0 0 0 5.4-5.5C22 6 17.5 2 12 2z"/></svg></span>
+        <div><h2 id="appearance-title">Appearance</h2><p>Theme, time format and countdown. Changes save right away.</p></div>
+      </div>
       <label class="row">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
       <label class="row">Time format <select id="format"><option value="12">12-hour</option><option value="24">24-hour</option></select></label>
       <label class="row">Show countdown <input id="countdown" type="checkbox"></label>
       <p id="appearance-status" role="status"></p>
-    </fieldset>
+    </section>
   </main>
 </body>
 </html>
