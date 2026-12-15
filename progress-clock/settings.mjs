@@ -1,4 +1,4 @@
-import { defaults, suggestedSchedule, scheduleError, formatTime } from "./clock.mjs";
+import { defaults, suggestedSchedule, scheduleError, formatTime, progressColor } from "./clock.mjs";
 
 import { alarmSounds, defaultAlarmSound } from "./alarms.mjs";
 
@@ -20,18 +20,101 @@ function readSchedule() {
   };
 }
 
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => theme.value === "dark" || (theme.value === "system" && systemDark.matches);
+const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+const clockLabel = value => formatTime(new Date(2000, 0, 1, 0, toMinutes(value)), format.value === "12");
+
+function scaleNode(className, minute, text) {
+  const node = document.createElement("span");
+  node.className = className;
+  node.style.left = `${100 * minute / 1440}%`;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Workdays as text, joining runs of three or more: "Mon–Fri", "Mon, Wed, Sat–Sun".
+function daysText() {
+  const checked = days.map(day => day.checked);
+  const names = days.map(day => day.nextElementSibling.textContent);
+  const parts = [];
+  for (let index = 0; index < days.length; index++) {
+    if (!checked[index]) continue;
+    let end = index;
+    while (end + 1 < days.length && checked[end + 1]) end++;
+    parts.push(end - index >= 2 ? `${names[index]}–${names[end]}` : names.slice(index, end + 1).join(", "));
+    index = end;
+  }
+  return parts.join(", ");
+}
+
+// A 24-hour preview of one scheduled day: hourly labels and 15-minute ticks,
+// 48 half-hour blocks coloured by position in the shift (break excluded),
+// a striped break and start/end flags. Overnight shifts wrap at midnight.
 function updatePreview() {
   const schedule = readSchedule();
-  const preview = byId("preview");
-  preview.textContent = "";
-  if (scheduleError(schedule) || (breakEnabled.checked && !schedule.breakStart)) return;
-  const time = value => {
-    const [hours, minutes] = value.split(":").map(Number);
-    return formatTime(new Date(2000, 0, 1, hours, minutes), format.value === "12");
-  };
-  const selected = days.filter(day => day.checked).map(day => day.nextElementSibling.textContent).join(", ");
-  const overnight = schedule.end < schedule.start ? " next day" : "";
-  preview.textContent = `${selected} · ${time(schedule.start)}–${time(schedule.end)}${overnight}`;
+  const error = scheduleError(schedule);
+  const valid = !error;
+  const shiftKnown = valid || (/^\d\d:\d\d$/.test(schedule.start) && /^\d\d:\d\d$/.test(schedule.end) && schedule.start !== schedule.end);
+  const start = shiftKnown ? toMinutes(schedule.start) : 0;
+  const length = shiftKnown ? (toMinutes(schedule.end) - start + 1440) % 1440 : 0;
+  const hasBreak = valid && Boolean(schedule.breakStart);
+  const breakFrom = hasBreak ? (toMinutes(schedule.breakStart) - start + 1440) % 1440 : 0;
+  const breakTo = hasBreak ? (toMinutes(schedule.breakEnd) - start + 1440) % 1440 : 0;
+  const work = length - (breakTo - breakFrom);
+  // Offset of a clock minute from the shift start, and whether it falls in the shift.
+  const offset = minute => (minute - start + 2880) % 1440;
+  const inShift = minute => shiftKnown && (offset(minute) < length || minute % 1440 === (start + length) % 1440);
+  const worked = at => Math.max(0, at - Math.max(0, Math.min(at, breakTo) - breakFrom));
+
+  const scale = [];
+  for (let minute = 0; minute <= 1440; minute += 15) {
+    const kind = minute % 60 === 0 ? "hour" : minute % 30 === 0 ? "half" : "minor";
+    scale.push(scaleNode(`tick ${kind}${inShift(minute) ? "" : " past"}`, minute));
+  }
+  for (let hour = 0; hour <= 24; hour++) {
+    scale.push(scaleNode(`label${inShift(hour * 60) ? "" : " past"}`, hour * 60, String(hour)));
+  }
+  byId("preview-scale").replaceChildren(...scale);
+
+  const dark = isDark();
+  const blocks = [];
+  for (let index = 0; index < 48; index++) {
+    const at = offset(index * 30 + 15);
+    const node = document.createElement("span");
+    node.className = "block";
+    if (shiftKnown && at < length) {
+      if (hasBreak && at >= breakFrom && at < breakTo) node.classList.add("paused", "lit");
+      else node.style.background = progressColor(work > 0 ? worked(at) / work : 0, dark);
+    }
+    blocks.push(node);
+  }
+  byId("preview-blocks").replaceChildren(...blocks);
+
+  const flags = shiftKnown ? [schedule.start, schedule.end].map((value, index) => {
+    // A shift ending at midnight ends at the right edge (24), not at 0.
+    const minute = index === 1 && toMinutes(value) === 0 ? 1440 : toMinutes(value);
+    const flag = scaleNode("flag", minute);
+    flag.append(document.createElement("i"), clockLabel(value));
+    // Near either end, align the text to the edge so it stays inside the bar.
+    if (minute < 90) flag.classList.add("from-left");
+    if (minute > 1350) flag.classList.add("from-right");
+    return flag;
+  }) : [];
+  byId("preview-flags").replaceChildren(...flags);
+  byId("preview-key-break").hidden = !hasBreak;
+
+  const overnight = shiftKnown && toMinutes(schedule.end) <= start ? " next day" : "";
+  const summary = shiftKnown
+    ? `${daysText() || "No workdays"} · ${clockLabel(schedule.start)} – ${clockLabel(schedule.end)}${overnight}`
+    : "Set start and end times";
+  const hours = Math.floor(work / 60), mins = work % 60;
+  byId("preview-summary").textContent = summary;
+  byId("preview-total").textContent = valid
+    ? `${hours}h${mins ? ` ${mins}m` : ""} of work${hasBreak ? ` · ${breakTo - breakFrom} min break` : ""}`
+    : error;
+  byId("preview-total").classList.toggle("invalid", !valid);
+  byId("preview-blocks").setAttribute("aria-label", `Schedule preview: ${summary}`);
 }
 
 function toggleBreak() {
@@ -59,6 +142,7 @@ format.value = preferences.hour12 ? "12" : "24";
 countdown.checked = preferences.countdown;
 toggleBreak();
 updatePreview();
+systemDark.addEventListener("change", updatePreview);
 
 form.addEventListener("input", () => {
   status.textContent = "";

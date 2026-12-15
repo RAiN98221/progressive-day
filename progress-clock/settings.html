@@ -31,7 +31,17 @@
           <label class="row">Break starts <input type="time" id="breakStart" disabled></label>
           <label class="row">Break ends <input type="time" id="breakEnd" disabled></label>
         </div>
-        <p id="preview" class="hint"></p>
+        <section id="preview" class="preview" aria-label="Schedule preview">
+          <p class="preview-head"><strong id="preview-summary"></strong> <span id="preview-total"></span></p>
+          <div id="preview-scale" class="scale" aria-hidden="true"></div>
+          <div id="preview-blocks" class="blocks" role="img"></div>
+          <div id="preview-flags" class="flags" aria-hidden="true"></div>
+          <p class="key" aria-hidden="true">
+            <span><i class="swatch work"></i>Work</span>
+            <span id="preview-key-break"><i class="swatch break"></i>Break</span>
+            <span><i class="swatch off"></i>Off</span>
+          </p>
+        </section>
         <button class="primary" id="save-schedule" type="submit">Save schedule</button>
         <p id="status" role="status"></p>
       </fieldset>

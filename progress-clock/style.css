@@ -157,7 +157,32 @@ header { display: flex; align-items: center; gap: 12px; }
 .row input[type=time], .row select { color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
 .row input[type=checkbox] { width: 18px; height: 18px; }
 .hint, [role=status] { color: var(--muted); }
-#preview { margin: 12px 0; }
+.preview {
+  display: flex; flex-direction: column; margin: 12px 0 14px; padding: 12px 14px 12px;
+  background: var(--bg); border: 1px solid var(--track); border-radius: 10px;
+}
+.preview-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+#preview-total { color: var(--muted); font-size: 13px; }
+#preview-total.invalid { color: var(--alarm); font-weight: 600; }
+.preview .scale { height: 22px; }
+.preview .blocks { height: 26px; margin-top: 3px; }
+.flags { position: relative; height: 22px; margin-top: 2px; }
+.flag {
+  position: absolute; top: 0; display: flex; flex-direction: column; align-items: center;
+  transform: translateX(-50%); color: var(--shift); font-size: 12px; line-height: 15px; font-weight: 650; white-space: nowrap;
+}
+.flag i { width: 2px; height: 5px; background: var(--shift); }
+.flag.from-left { align-items: flex-start; transform: translateX(-1px); }
+.flag.from-right { align-items: flex-end; transform: translateX(calc(-100% + 1px)); }
+.preview .key { justify-content: flex-start; margin-top: 8px; font-size: 12px; }
+.swatch.work, .swatch.break, .swatch.off { width: 14px; height: 10px; border-radius: 2px; }
+.swatch.work { background: linear-gradient(90deg, rgb(29, 93, 191), rgb(116, 58, 191), rgb(197, 32, 52)); }
+:root[data-theme="dark"] .swatch.work { background: linear-gradient(90deg, rgb(66, 133, 255), rgb(161, 95, 235), rgb(255, 69, 79)); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .swatch.work { background: linear-gradient(90deg, rgb(66, 133, 255), rgb(161, 95, 235), rgb(255, 69, 79)); }
+}
+.swatch.break { background: repeating-linear-gradient(135deg, var(--stripe-lit) 0 2px, var(--stripe-lit-gap) 2px 4px); }
+.swatch.off { background: var(--block-off); border: 1px solid var(--track); }
 .alarm-list { margin: 0; padding: 0; list-style: none; }
 .alarm-list li {
   display: flex; align-items: center; justify-content: space-between;
