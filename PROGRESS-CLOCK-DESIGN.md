@@ -39,11 +39,11 @@ DoneAt sets the closest benchmark for shift handling. Day Percent sets it for vi
 [Popup redesign mockups](https://claude.ai/artifact/T62YHvWiZgiAg8URGwBH7D) (December 11, 2026) show Day mode, the four Workday states, Workday settings and the alternatives that were not chosen. They are dark-theme only. The light theme uses the same layout with the existing light tokens.
 
 1. **Toolbar.** A thick-stroke ring on a transparent background opens the popup over the current page. It uses the extension’s theme (System follows the device) and shows progress for the selected Day or Workday mode as a solid color that shifts from blue to red as progress grows. It refreshes when the mode or schedule changes and about once a minute while Chrome is running. In Workday mode, the ring pauses during a scheduled break and stays empty until a schedule is saved. The extension listing shows how to pin it.
-2. **Popup.** The progress bar is the largest element. The header holds the title, a compact keyboard-accessible **Day / Workday** pill switch and the settings gear. Remember the last view. Above the bar, one row shows the labeled percentage and a small current time without seconds. Below it, a quiet caption shows the countdown with an explicit endpoint. Day can read **60% of today · 9h 36m until midnight**. Workday can read **60% of shift · 3h 12m until 6:00 PM** for a 10 AM to 6 PM shift at 2:48 PM.
+2. **Popup.** Everything sits in one LCD-style panel drawn in ink (near-white on dark, near-black on light), so the progress bar is the only colour and stays the largest element. The header holds the ring logo, the title in condensed capitals, a compact keyboard-accessible **Day / Workday** switch (outlined; the chosen mode is filled), a **?** that opens the key, and the settings gear. Remember the last view. Above the bar, one row shows the percentage in seven-segment digits with **of today** or **of shift**, and a seven-segment clock with small seconds and PM/AM (no PM/AM in 24-hour format). Unlit segments stay faintly visible. There is no countdown line; the time left appears in alarm notifications.
 3. **Timeline bar.** See [Timeline bar](#timeline-bar).
-4. **Settings tab.** The gear opens theme (System, Light or Dark), time format, and show or hide countdown. Add schedule controls for start time, end time, workdays and one optional **Scheduled break** with the hint “Pause workday progress during this time.” Support one recurring schedule. Show a preview of the configured hours as a 24-hour bar: every hour labeled (every second hour when the bar is too narrow), ticks every 15 minutes, hours inside the shift bright and the rest dimmed, work blocks in the progress palette, the break striped, and the start and end flagged under the bar. Day mode is usable immediately. Opening Workday before setup shows **Set work hours**.
+4. **Settings tab.** The gear opens theme (System, Light or Dark) and time format. Add schedule controls for start time, end time, workdays and one optional **Scheduled break** with the hint “Pause workday progress during this time.” Support one recurring schedule. Show a preview of the configured hours as a 24-hour bar: every hour labeled (every second hour when the bar is too narrow), ticks every 15 minutes, hours inside the shift bright and the rest dimmed, work blocks in the progress palette, the break striped, and the start and end flagged under the bar. Day mode is usable immediately. Opening Workday before setup shows **Set work hours**.
    - **Layout.** A dark sidebar holds the logo, jump links to **Schedule**, **Alarms** and **Appearance** (the link for the section in view is marked current), the version number and **Manage in Chrome**, which opens the extension's Chrome page. Each section is a card with an icon tile, title and one-line description. Under 760 px wide the sidebar becomes a top bar.
-   - **Controls.** Each setting is a row with a leading icon. Workdays are pill chips with a check mark when on. The break and countdown are switches, and the break times sit in an inset under the break switch. Theme is a three-way segmented control. Buttons, chips, switches and focus rings use the teal accent; blue stays the shift colour in the preview, and the bar keeps the blue-to-purple-to-red palette.
+   - **Controls.** Each setting is a row with a leading icon. Workdays are pill chips with a check mark when on. The break and the alarm window are switches, and the break times sit in an inset under the break switch. Theme is a three-way segmented control. Buttons, chips, switches and focus rings use the teal accent; blue stays the shift colour in the preview, and the bar keeps the blue-to-purple-to-red palette.
    - **Feedback.** Successful saves (schedule, alarm added or removed, alarm sound, appearance, test sound) show one toast at the top right with a check icon and a dismiss button. It hides after 4 seconds but stays while hovered or focused. Errors stay inline under their section.
 
 ## Timeline bar
@@ -62,21 +62,21 @@ The bar always has **48 blocks**, spread evenly across whatever span it covers. 
   - In Day mode, a thin blue line under the bar spans today's shift, with ticks at clock-in and clock-out and a dotted gap for the break. It is hidden on days off and before setup.
   - In Workday mode, the bar edges are the shift. The first and last hour labels and their ticks are blue and bold, with no extra time text.
   - Each saved alarm inside the span adds a red tick at its exact time. An alarm on the hour also turns that hour's label red.
-  - A small key under the caption explains whichever markers are visible.
+  - The **?** in the header opens a key: Now, Time worked (Time passed in Day mode), Break, Shift start / end (Shift in Day mode), Alarm and Passed. Esc or a click outside closes it.
 
 ## Workday states
 
 | State | Display |
 | --- | --- |
-| Before work | **Before work** in place of the percentage, today's shift as an empty bar, and the start time with time until start |
-| Working | Percent of scheduled working time elapsed, time until clock-out and the scheduled end |
-| On break | Percent paused with an **On break** pill, time until work resumes and the clock-out time |
-| Shift finished | **Shift complete**, the finished shift as a full bar, and the next scheduled start |
-| Day off | **Day off**, the next shift as an empty bar, and the next scheduled start |
+| Before work | **Before work** in place of the percentage, and today's shift as an empty bar |
+| Working | Percent of scheduled working time elapsed |
+| On break | Percent paused with an **On break** tag |
+| Shift finished | **Shift complete** and the finished shift as a full bar |
+| Day off | **Day off** and the next shift as an empty bar |
 
-The workday bar measures elapsed scheduled work divided by total scheduled work, excluding the break. The clock-out countdown measures actual time until the scheduled end and includes any upcoming break. For a 9 AM to 5 PM shift with lunch from noon to 1 PM, the bar stays at about 43% through lunch. At 12:30 PM the break view shows 30 minutes until work resumes.
+The workday bar measures elapsed scheduled work divided by total scheduled work, excluding the break. The time left in alarm notifications measures actual time until the scheduled end and includes any upcoming break. For a 9 AM to 5 PM shift with lunch from noon to 1 PM, the bar stays at about 43% through lunch.
 
-For overnight shifts, the selected weekday is the start day. A Friday 10 PM to Saturday 6 AM shift remains active on Saturday morning. Reject equal start and end times, invalid break ranges and schedules without a workday. Resolve times in the browser's local timezone and calculate from actual timestamps so the bar and countdown follow midnight and daylight saving changes.
+For overnight shifts, the selected weekday is the start day. A Friday 10 PM to Saturday 6 AM shift remains active on Saturday morning. Reject equal start and end times, invalid break ranges and schedules without a workday. Resolve times in the browser's local timezone and calculate from actual timestamps so the bar and the time left follow midnight and daylight saving changes.
 
 ## Daily alarms
 

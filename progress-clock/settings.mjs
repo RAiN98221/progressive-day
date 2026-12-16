@@ -8,7 +8,6 @@ const form = byId("preferences");
 const themes = [...document.querySelectorAll("input[name=theme]")];
 const themeValue = () => themes.find(input => input.checked)?.value ?? defaults.theme;
 const format = byId("format");
-const countdown = byId("countdown");
 const breakEnabled = byId("break-enabled");
 const status = byId("status");
 
@@ -218,7 +217,6 @@ breakEnabled.checked = Boolean(schedule.breakStart);
 for (const input of themes) input.checked = input.value === preferences.theme;
 document.documentElement.dataset.theme = themeValue();
 format.value = preferences.hour12 ? "12" : "24";
-countdown.checked = preferences.countdown;
 toggleBreak();
 updatePreview();
 systemDark.addEventListener("change", updatePreview);
@@ -251,7 +249,7 @@ form.addEventListener("submit", async event => {
 
 let appearanceWrites = Promise.resolve();
 byId("appearance").addEventListener("change", () => {
-  const values = { theme: themeValue(), hour12: format.value === "12", countdown: countdown.checked };
+  const values = { theme: themeValue(), hour12: format.value === "12" };
   document.documentElement.dataset.theme = values.theme;
   updatePreview();
   renderAlarms();

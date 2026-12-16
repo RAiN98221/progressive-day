@@ -1,5 +1,5 @@
 import {
-  defaults, dayProgress, workdayProgress, scheduledShifts, duration, formatTime,
+  defaults, dayProgress, workdayProgress, scheduledShifts, formatTime,
   progressColor, timelineBlocksFor, scaleMarks, alarmsBetween
 } from "./clock.mjs";
 import { alarmPrefix } from "./alarms.mjs";
@@ -8,7 +8,7 @@ const byId = id => document.getElementById(id);
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const controls = [...document.querySelectorAll("input[name=mode]")];
 let preferences = { ...defaults };
-const states = { setup: "Set a schedule to see workday progress", before: "Before work",
+const states = { setup: "No work hours yet", before: "Before work",
   finished: "Shift complete", off: "Day off" };
 // Below this many pixels per hour the scale keeps hour labels and half-hour ticks only.
 const fineScale = 30;
@@ -56,6 +56,74 @@ function drawScale(from, to, now, { fold, alarms }) {
   byId("scale").replaceChildren(...nodes);
 }
 
+// The clock and the percent are seven-segment displays. Each slot's segments are drawn once;
+// showDigits only switches them on and off.
+const digitSegments = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
+
+function segmentDisplay(container, slots, height) {
+  const width = height * 0.52, thick = height * 0.13, gap = thick * 0.18;
+  const space = height * 0.16, colon = height * 0.22, half = thick / 2;
+  const across = (x1, x2, y) => [[x1, y], [x1 + half, y - half], [x2 - half, y - half], [x2, y], [x2 - half, y + half], [x1 + half, y + half]];
+  const down = (x, y1, y2) => [[x, y1], [x + half, y1 + half], [x + half, y2 - half], [x, y2], [x - half, y2 - half], [x - half, y1 + half]];
+  const left = half + gap, right = width - half - gap;
+  const shapes = {
+    a: across(left, right, half), g: across(left, right, height / 2), d: across(left, right, height - half),
+    f: down(half, half + gap, height / 2 - gap), b: down(width - half, half + gap, height / 2 - gap),
+    e: down(half, height / 2 + gap, height - half - gap), c: down(width - half, height / 2 + gap, height - half - gap)
+  };
+  let x = 0, markup = "";
+  for (const slot of slots) {
+    if (slot === ":") {
+      const dot = thick * 1.05, dotX = x + colon / 2 - dot / 2;
+      for (const y of [0.3, 0.7]) markup += `<rect class="on" x="${dotX}" y="${height * y - dot / 2}" width="${dot}" height="${dot}" rx="${dot / 4}"/>`;
+      x += colon + space * 0.4;
+      continue;
+    }
+    for (const [name, points] of Object.entries(shapes)) {
+      markup += `<polygon data-segment="${name}" points="${points.map(([px, py]) => `${(px + x).toFixed(2)},${py.toFixed(2)}`).join(" ")}"/>`;
+    }
+    x += width + space;
+  }
+  const total = (x - space + height * 0.12).toFixed(1);
+  container.innerHTML = `<svg width="${total}" height="${height}" viewBox="0 0 ${total} ${height}"><g transform="skewX(-6) translate(${height * 0.1} 0)">${markup}</g></svg>`;
+  const segments = [...container.querySelectorAll("polygon")];
+  return Array.from({ length: segments.length / 7 }, (_, index) => segments.slice(index * 7, index * 7 + 7));
+}
+
+// `text` has one character per digit slot: a digit or a space for a blank slot.
+function showDigits(digits, text) {
+  digits.forEach((segments, index) => {
+    const lit = digitSegments[text[index]] ?? "";
+    for (const segment of segments) segment.classList.toggle("on", lit.includes(segment.dataset.segment));
+  });
+}
+
+const timeDigits = segmentDisplay(byId("lcd-time"), "88:88", 20);
+const secondDigits = segmentDisplay(byId("lcd-seconds"), "88", 11);
+const percentDigits = segmentDisplay(byId("lcd-percent"), "888", 22);
+
+function drawClock(now) {
+  const two = value => String(value).padStart(2, "0");
+  const hours = now.getHours();
+  // 12-hour time leaves the first slot blank before 10; 24-hour time pads with 0.
+  const hour = preferences.hour12 ? String(hours % 12 || 12).padStart(2, " ") : two(hours);
+  showDigits(timeDigits, hour + two(now.getMinutes()));
+  showDigits(secondDigits, two(now.getSeconds()));
+  byId("lcd-period").hidden = !preferences.hour12;
+  byId("lcd-pm").classList.toggle("on", hours >= 12);
+  byId("lcd-am").classList.toggle("on", hours < 12);
+  byId("now-text").textContent = formatTime(now, preferences.hour12);
+  byId("now").dateTime = now.toISOString();
+}
+
+// The key explains the bar's markers. Its samples take the bar's colours.
+function drawKey(day, dark) {
+  for (const item of document.querySelectorAll("#key [data-mode]")) item.hidden = item.dataset.mode !== (day ? "day" : "workday");
+  byId("key-fill-label").textContent = day ? "Time passed" : "Time worked";
+  byId("key-fill").style.background = `linear-gradient(90deg, ${[0, 0.5, 1].map(stop => progressColor(stop, dark)).join(", ")})`;
+  byId("key-now").style.background = byId("key-now-next").style.background = progressColor(0.5, dark);
+}
+
 // The current block blinks. Blocks are redrawn every second, so the blink's
 // phase comes from the clock; otherwise each redraw would restart it.
 const blinkPeriod = 1200;
@@ -98,7 +166,6 @@ function drawShiftLine(from, to, now) {
   }
   byId("shift-line").replaceChildren(...nodes);
   byId("shift-line").hidden = !nodes.length;
-  return nodes.length > 0;
 }
 
 function render() {
@@ -107,31 +174,19 @@ function render() {
   const dark = preferences.theme === "dark" || (preferences.theme === "system" && systemDark.matches);
   const time = value => formatTime(value, preferences.hour12);
   const result = day ? dayProgress(now) : workdayProgress(now, preferences.schedule);
-  const remaining = value => duration(value - now);
-  let message = "";
-  if (day) message = `${remaining(result.end)} until midnight`;
-  else if (result.state === "working") message = `${remaining(result.end)} until ${time(result.end)}`;
-  else if (result.state === "break") message = `Resumes in ${remaining(result.resume)} · clock-out ${time(result.end)}`;
-  else if (result.next) {
-    const next = new Date(result.next);
-    const sameDay = next.toDateString() === now.toDateString();
-    const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(next);
-    const start = `${sameDay ? "" : weekday + " "}${time(next)}`;
-    message = result.state === "before" ? `Starts at ${start} · in ${remaining(next)}` : `Next shift · ${start}`;
-  }
   document.documentElement.dataset.theme = preferences.theme;
   if (alarmTime) {
     const [hours, minutes] = alarmTime.split(":").map(Number);
     byId("alarm-title").textContent = `Alarm · ${time(new Date(2000, 0, 1, hours, minutes))}`;
   }
   controls.forEach(control => { control.checked = control.value === preferences.mode; });
-  byId("now").textContent = time(now);
-  byId("now").dateTime = now.toISOString();
+  drawClock(now);
 
   const showPercent = day || result.state === "working" || result.state === "break";
   const percent = Math.round(result.percent ?? 0);
   byId("summary").hidden = !showPercent;
-  byId("percent").textContent = `${percent}%`;
+  byId("percent-text").textContent = `${percent}%`;
+  showDigits(percentDigits, String(percent).padStart(3, " "));
   byId("unit").textContent = day ? "of today" : "of shift";
   byId("paused").hidden = result.state !== "break";
   byId("state").hidden = showPercent;
@@ -140,25 +195,20 @@ function render() {
 
   const range = day ? [result.start, result.end] : result.shift && [result.shift.start, result.shift.end];
   byId("timeline").hidden = !range;
-  let shiftShown = false, alarmShown = false;
   if (range) {
     const [from, to] = range;
-    const alarms = alarmsBetween(preferences.alarmTimes, from, to);
-    alarmShown = alarms.length > 0;
-    drawScale(from, to, now, { fold: !day, alarms });
+    drawScale(from, to, now, { fold: !day, alarms: alarmsBetween(preferences.alarmTimes, from, to) });
     drawBlocks(timelineBlocksFor(now, from, to, day ? null : result.shift.pause), dark);
-    shiftShown = day ? drawShiftLine(from, to, now) : true;
-    if (!day) byId("shift-line").hidden = true;
+    if (day) drawShiftLine(from, to, now);
+    else byId("shift-line").hidden = true;
     const meter = byId("meter");
     meter.setAttribute("aria-label", day ? "Day progress" : "Workday progress");
     meter.setAttribute("aria-valuenow", percent);
   }
-  byId("key").hidden = !shiftShown && !alarmShown;
-  byId("key-shift").hidden = !shiftShown;
-  byId("key-shift-label").textContent = day ? "Shift" : "Clock-in / out";
-  byId("key-alarm").hidden = !alarmShown;
-  byId("countdown").textContent = message;
-  byId("countdown").hidden = !preferences.countdown || !message;
+  // The ? opens the key; it's only offered while the bar is shown.
+  byId("help").hidden = !range;
+  if (!range && byId("key").matches(":popover-open")) byId("key").hidePopover();
+  drawKey(day, dark);
 }
 
 function showError(message) {
@@ -181,8 +231,11 @@ try {
 } catch {
   showError("Saved settings couldn’t be loaded.");
 }
-render();
-setInterval(render, 1000);
+// Redraw just after each second starts, so the clock's seconds change on time.
+(function tick() {
+  render();
+  setTimeout(tick, 1010 - Date.now() % 1000);
+})();
 if (alarmTime) {
   byId("alarm-banner").hidden = false;
   // Dismiss clears the matching notification and closes the window.
@@ -208,6 +261,10 @@ if (alarmTime) {
   }
   byId("alarm-dismiss").focus();
 }
+// The key opens just under the header, across the popup.
+byId("key").addEventListener("beforetoggle", event => {
+  if (event.newState === "open") byId("key").style.top = `${byId("help").getBoundingClientRect().bottom + 4}px`;
+});
 window.addEventListener("focus", render);
 systemDark.addEventListener("change", render);
 

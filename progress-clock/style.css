@@ -30,6 +30,10 @@
   --stripe-gap: #e7edf2;
   --stripe-lit: #7d93a8;
   --stripe-lit-gap: #dbe4ec;
+  --lcd: #f4f6f8;
+  --lcd-line: #c3d0dc;
+  --lcd-ghost: rgba(16, 33, 56, 0.06);
+  --lcd-ghost-text: rgba(16, 33, 56, 0.25);
   --narrow: "Bahnschrift SemiCondensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", "Avenir Next Condensed", system-ui, sans-serif;
   font: 15px/1.4 system-ui, sans-serif;
 }
@@ -65,6 +69,10 @@
   --stripe-gap: #1c2d42;
   --stripe-lit: #7088a3;
   --stripe-lit-gap: #2b4157;
+  --lcd: #060d16;
+  --lcd-line: #2b4157;
+  --lcd-ghost: rgba(230, 238, 245, 0.07);
+  --lcd-ghost-text: rgba(230, 238, 245, 0.25);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
@@ -99,6 +107,10 @@
     --stripe-gap: #1c2d42;
     --stripe-lit: #7088a3;
     --stripe-lit-gap: #2b4157;
+    --lcd: #060d16;
+    --lcd-line: #2b4157;
+    --lcd-ghost: rgba(230, 238, 245, 0.07);
+    --lcd-ghost-text: rgba(230, 238, 245, 0.25);
   }
 }
 * { box-sizing: border-box; }
@@ -114,33 +126,67 @@ fieldset { min-width: 0; }
   position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
-.popup { width: 320px; padding: 16px; }
+.popup { width: 320px; padding: 10px; }
 header { display: flex; align-items: center; gap: 12px; }
-.popup header { gap: 8px; margin-bottom: 18px; }
-.popup h1 { flex: 1; font-size: 14px; white-space: nowrap; }
-.gear {
-  display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+/* Popup: one LCD-style panel in ink (no accent colour), so the bar is the only colour. */
+.panel { padding: 10px; border: 1px solid var(--lcd-line); border-radius: 12px; background: var(--lcd); }
+.popup header { gap: 6px; margin-bottom: 12px; }
+.popup h1 {
+  flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap;
+  font-family: var(--narrow); font-stretch: 75%; font-size: 13px; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.logo { flex: none; transform: rotate(-90deg); fill: none; stroke-width: 3.4; }
+.logo circle { stroke: var(--lcd-line); }
+.logo .arc { stroke: var(--text); stroke-linecap: round; stroke-dasharray: 75 100; }
+/* The gear and ? are drawn small inside 24px targets. */
+.icon-button {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 -3px; padding: 0;
   background: transparent; border: 0; border-radius: 6px; color: var(--muted);
 }
-.gear:hover { color: var(--text); }
-.modes { display: flex; margin: 0; padding: 2px; border: 0; border-radius: 8px; background: var(--track); }
+.icon-button:hover { color: var(--text); }
+.help span {
+  display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%;
+  font-size: 10px; line-height: 1; font-weight: 700;
+}
+body:has(.key-popover:popover-open) .help { color: var(--text); }
+body:has(.key-popover:popover-open) .help span { background: var(--text); border-color: var(--text); color: var(--lcd); }
+.modes { flex: none; display: flex; margin: 0; padding: 2px; border: 1px solid var(--lcd-line); border-radius: 7px; }
 .modes span, .days span {
   display: block; padding: 7px; text-align: center; font-weight: 650;
   border-radius: 7px; cursor: pointer;
 }
-.modes span { padding: 4px 8px; border-radius: 6px; font-size: 12px; color: var(--muted); }
-.modes input:checked + span, .days input:checked + span { background: var(--accent); color: var(--on-accent); }
-.modes input:focus-visible + span, .days input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.popup main { display: flex; flex-direction: column; gap: 10px; }
-.reading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
-#summary { display: flex; align-items: baseline; gap: 6px; color: var(--muted); font-weight: 600; }
-#summary strong { font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
-.pill {
-  align-self: center; margin-left: 4px; padding: 2px 8px; border-radius: 999px;
-  background: var(--track); color: var(--text); font-size: 12px; font-weight: 650;
+.modes span {
+  padding: 3px 5px; border-radius: 5px; color: var(--muted);
+  font-family: var(--narrow); font-stretch: 75%; font-size: 12px; line-height: 1.2; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
 }
-#state { font-size: 20px; font-weight: 700; }
-#now { color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modes span:hover { color: var(--text); }
+.days input:checked + span { background: var(--accent); color: var(--on-accent); }
+.modes input:checked + span { background: var(--text); color: var(--lcd); }
+.modes input:focus-visible + span, .days input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.popup main { display: flex; flex-direction: column; gap: 8px; }
+.reading {
+  display: flex; align-items: center; gap: 10px; min-height: 34px; padding-bottom: 8px; border-bottom: 1px solid var(--lcd-line);
+}
+#summary, #state { flex: 1; min-width: 0; }
+#summary { display: flex; align-items: flex-end; gap: 4px; }
+.percent-sign { margin-right: 2px; font-size: 14px; line-height: 1; font-weight: 700; }
+.unit, .tag {
+  font-family: var(--narrow); font-stretch: 75%; font-size: 9.5px; line-height: 1.1; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+}
+/* "of shift" wraps to two short lines. */
+.unit { width: min-content; color: var(--muted); }
+.tag { align-self: center; padding: 2px 5px; border: 1px solid var(--lcd-line); border-radius: 4px; }
+#state { font-family: var(--narrow); font-stretch: 75%; font-size: 17px; line-height: 1.1; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.divider { flex: none; align-self: stretch; width: 1px; background: var(--lcd-line); }
+/* Seven-segment digits drawn by popup.mjs. Unlit segments stay faintly visible. */
+.reading svg { display: block; overflow: visible; }
+.reading polygon, .reading rect { fill: var(--lcd-ghost); }
+.reading .on { fill: var(--text); }
+.clock { flex: none; display: flex; align-items: flex-end; gap: 5px; }
+.lcd-period { display: flex; flex-direction: column; gap: 1px; font-size: 8px; line-height: 1; font-weight: 700; letter-spacing: 0.04em; color: var(--lcd-ghost-text); }
+.lcd-period .on { color: var(--text); }
+.panel .primary { background: var(--text); color: var(--lcd); }
+.panel :focus-visible, .panel .modes input:focus-visible + span { outline-color: var(--text); }
 .scale { position: relative; height: 27px; font-family: var(--narrow); font-stretch: 75%; }
 .scale .label {
   position: absolute; top: 0; transform: translateX(-50%);
@@ -174,12 +220,31 @@ header { display: flex; align-items: center; gap: 12px; }
 .shift-line .segment { position: absolute; top: 3px; height: 3px; border-radius: 2px; background: var(--shift); }
 .shift-line .segment.pause { background: repeating-linear-gradient(90deg, var(--shift) 0 2px, transparent 2px 5px); }
 .shift-line .cap { position: absolute; top: 0; width: 2px; height: 9px; border-radius: 1px; background: var(--shift); transform: translateX(-50%); }
-.countdown { text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; }
+/* popup.mjs sets its top, just under the header. */
+.key-popover {
+  position: fixed; inset: auto 10px auto 10px; width: auto; max-height: calc(100vh - 8px); margin: 0; padding: 10px 12px; overflow: auto;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); font-size: 12.5px; line-height: 1.35;
+}
+.key-title { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.key-popover ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.key-popover li { display: flex; align-items: center; gap: 10px; }
+.sample { flex: none; display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: 26px; }
+.sample i { display: block; }
+.sample b { font-family: var(--narrow); font-stretch: 75%; font-size: 12px; line-height: 1; font-weight: 600; }
+.sample-now { width: 7px; height: 16px; border-radius: 2px; }
+.sample-now.next { opacity: 0.4; }
+.sample-fill { width: 24px; height: 8px; border-radius: 2px; }
+.sample-break { width: 7px; height: 16px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--stripe-lit) 0 2px, var(--stripe-lit-gap) 2px 4px); }
+.sample-edge { color: var(--shift); font-weight: 700; }
+.sample-edge-tick { width: 2px; height: 12px; margin-left: 1px; background: var(--shift); }
+.sample-shift { width: 22px; height: 3px; border-radius: 2px; background: var(--shift); }
+.sample-shift.pause { background: repeating-linear-gradient(90deg, var(--shift) 0 2px, transparent 2px 5px); }
+.sample-alarm { width: 2px; height: 12px; background: var(--alarm); }
+.sample-passed { color: var(--label-past); }
 .key { display: flex; justify-content: center; gap: 14px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .key > span { display: flex; align-items: center; gap: 5px; }
 .swatch { display: block; }
-.swatch.shift { width: 14px; height: 3px; border-radius: 2px; background: var(--shift); }
-.swatch.alarm { width: 6px; height: 6px; border-radius: 50%; background: var(--alarm); }
 #error { color: var(--alarm); text-align: center; }
 .primary { border: 0; padding: 9px 14px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 650; }
 /* Chrome's default stylesheet for extension pages sets body to 75%; settings uses the full 15px. */
@@ -328,7 +393,7 @@ input[role=switch]:checked::before { transform: translateX(20px); background: va
 @media (prefers-reduced-motion: reduce) { .settings .toast { transition: none; } }
 /* Alarm window: popup.html?alarm=... shows this banner above the popup. */
 .alarm-banner {
-  display: flex; align-items: center; gap: 8px; margin: -16px -16px 14px; padding: 10px 12px 10px 16px;
+  display: flex; align-items: center; gap: 8px; margin: -10px -10px 10px; padding: 10px 12px 10px 16px;
   background: var(--tile); border-bottom: 1px solid var(--accent-line); color: var(--accent-text);
 }
 .alarm-banner strong { flex: 1; color: var(--text); font-size: 14px; }

@@ -13,35 +13,52 @@
     <strong id="alarm-title"></strong>
     <button id="alarm-dismiss" class="primary" type="button">Dismiss</button>
   </div>
-  <header>
-    <h1>Progressive Day</h1>
-    <fieldset class="modes">
-      <legend class="sr-only">Clock mode</legend>
-      <label><input type="radio" name="mode" value="day" checked><span>Day</span></label>
-      <label><input type="radio" name="mode" value="workday"><span>Workday</span></label>
-    </fieldset>
-    <button id="settings" class="gear" title="Settings" aria-label="Open settings">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-    </button>
-  </header>
-  <main>
-    <div class="reading">
-      <p id="summary"><strong id="percent"></strong> <span id="unit"></span> <span id="paused" class="pill" hidden>On break</span></p>
-      <p id="state" hidden></p>
-      <time id="now"></time>
-    </div>
-    <div id="timeline" hidden>
-      <div id="scale" class="scale" aria-hidden="true"></div>
-      <div id="meter" class="blocks" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
-      <div id="shift-line" class="shift-line" aria-hidden="true" hidden></div>
-    </div>
-    <p id="countdown" class="countdown" hidden></p>
-    <p id="key" class="key" aria-hidden="true" hidden>
-      <span id="key-shift"><i class="swatch shift"></i><span id="key-shift-label">Shift</span></span>
-      <span id="key-alarm"><i class="swatch alarm"></i>Alarm</span>
-    </p>
-    <button id="setup" class="primary" hidden>Set work hours</button>
-    <p id="error" role="alert" hidden></p>
-  </main>
+  <div class="panel">
+    <header>
+      <h1><svg class="logo" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle class="arc" cx="12" cy="12" r="8.5" pathLength="100"/></svg>Progressive Day</h1>
+      <fieldset class="modes">
+        <legend class="sr-only">Clock mode</legend>
+        <label><input type="radio" name="mode" value="day" checked><span>Day</span></label>
+        <label><input type="radio" name="mode" value="workday"><span>Workday</span></label>
+      </fieldset>
+      <button id="help" class="icon-button help" type="button" popovertarget="key" title="Key" aria-label="Show the key"><span aria-hidden="true">?</span></button>
+      <button id="settings" class="icon-button gear" title="Settings" aria-label="Open settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </header>
+    <main>
+      <div class="reading">
+        <p id="summary"><span id="percent-text" class="sr-only"></span><span id="lcd-percent" aria-hidden="true"></span><span class="percent-sign" aria-hidden="true">%</span> <span id="unit" class="unit"></span> <span id="paused" class="tag" hidden>On break</span></p>
+        <p id="state" hidden></p>
+        <span class="divider" aria-hidden="true"></span>
+        <time id="now" class="clock">
+          <span id="now-text" class="sr-only"></span>
+          <span id="lcd-time" aria-hidden="true"></span>
+          <span id="lcd-seconds" aria-hidden="true"></span>
+          <span id="lcd-period" class="lcd-period" aria-hidden="true"><span id="lcd-pm">PM</span><span id="lcd-am">AM</span></span>
+        </time>
+      </div>
+      <div id="timeline" hidden>
+        <div id="scale" class="scale" aria-hidden="true"></div>
+        <div id="meter" class="blocks" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+        <div id="shift-line" class="shift-line" aria-hidden="true" hidden></div>
+      </div>
+      <button id="setup" class="primary" hidden>Set work hours</button>
+      <p id="error" role="alert" hidden></p>
+    </main>
+  </div>
+  <div id="key" class="key-popover" popover aria-labelledby="key-title">
+    <p id="key-title" class="key-title">Key</p>
+    <ul>
+      <li><span class="sample" aria-hidden="true"><i id="key-now" class="sample-now"></i><i id="key-now-next" class="sample-now next"></i></span>Now</li>
+      <li><span class="sample" aria-hidden="true"><i id="key-fill" class="sample-fill"></i></span><span id="key-fill-label">Time worked</span></li>
+      <li data-mode="workday"><span class="sample" aria-hidden="true"><i class="sample-break"></i></span>Break</li>
+      <li data-mode="workday"><span class="sample" aria-hidden="true"><b class="sample-edge">9</b><i class="sample-edge-tick"></i></span>Shift start / end</li>
+      <li data-mode="day"><span class="sample" aria-hidden="true"><i class="sample-shift"></i></span>Shift</li>
+      <li data-mode="day"><span class="sample" aria-hidden="true"><i class="sample-shift pause"></i></span>Break</li>
+      <li><span class="sample" aria-hidden="true"><i class="sample-alarm"></i></span>Alarm</li>
+      <li><span class="sample" aria-hidden="true"><b class="sample-passed">10</b></span>Passed</li>
+    </ul>
+  </div>
 </body>
 </html>

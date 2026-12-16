@@ -4,9 +4,9 @@ Detailed description
 
 See how much of your day or scheduled shift has passed, right from the Chrome toolbar.
 
-Day mode shows today as a ruler-style bar of 48 half-hour blocks with every hour labeled, the current time, and an optional countdown to midnight. Your work hours and daily alarms are marked on the scale. The toolbar ring follows your selected mode and refreshes about once a minute while Chrome is running.
+Day mode shows today as a ruler-style bar of 48 half-hour blocks with every hour labeled, and the percentage and current time on a digital, LCD-style display. Your work hours and daily alarms are marked on the scale. The toolbar ring follows your selected mode and refreshes about once a minute while Chrome is running.
 
-Workday mode folds the bar to your scheduled shift, with clock-in and clock-out highlighted and any break striped, and shows time until clock-out. Choose your workdays, set start and end times, and optionally pause progress during a scheduled break. Overnight shifts are supported.
+Workday mode folds the bar to your scheduled shift, with the start and end of your shift highlighted and any break striped. Choose your workdays, set start and end times, and optionally pause progress during a scheduled break. Overnight shifts are supported.
 
 Set daily alarms in Settings to hear a short sound of your choice at chosen local times while Chrome is running. Each alarm also shows a desktop notification with your current progress and opens a small alarm window, so you see it even if notifications are turned off.
 

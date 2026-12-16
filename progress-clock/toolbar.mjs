@@ -114,7 +114,7 @@ async function playBeep() {
   }
 }
 
-// A one-line summary like the popup caption, e.g. "60% of today · 9h 36m until midnight".
+// The alarm notification's one-line summary, e.g. "60% of today · 9h 36m until midnight".
 function alarmSummary(now, mode, schedule, hour12) {
   if (mode !== "workday") {
     const { percent, end } = dayProgress(now);

@@ -1,5 +1,5 @@
 export const defaults = {
-  mode: "day", theme: "system", hour12: true, countdown: true, schedule: null, alarmTimes: []
+  mode: "day", theme: "system", hour12: true, schedule: null, alarmTimes: []
 };
 
 export const suggestedSchedule = {
