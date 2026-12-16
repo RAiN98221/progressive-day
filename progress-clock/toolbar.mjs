@@ -1,4 +1,4 @@
-import { defaults, dayProgress, workdayProgress, progressColorStops, duration, formatTime } from "./clock.mjs";
+import { defaults, dayProgress, workdayProgress, progressColor, duration, formatTime } from "./clock.mjs";
 import { alarmPrefix, alarmSounds, defaultAlarmSound, defaultAlarmWindow, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
 const monitor = "theme-monitor.html";
@@ -6,25 +6,33 @@ const monitorUrl = chrome.runtime.getURL(monitor);
 const progressAlarm = "day-progress";
 let updates = Promise.resolve();
 
+// Five blocks like the popup's bar, lit left to right in the bar's colours,
+// on a transparent background. Block widths and gaps are whole pixels at each
+// size, so the edges stay sharp.
+const blockCount = 5;
+const blockSizes = { 16: [2, 1], 24: [3, 1], 32: [4, 2] }; // [width, gap] in pixels
+
 function drawIcon(size, dark, percent) {
   const context = new OffscreenCanvas(size, size).getContext("2d");
-  context.scale(size / 16, size / 16);
-
-  // Just the ring on a transparent background, so it sits on Chrome's toolbar.
-  const top = -Math.PI / 2;
-  const turn = 2 * Math.PI;
-  context.lineWidth = 2.5;
-  context.strokeStyle = dark ? "#546b82" : "#a1b8c9";
-  context.beginPath();
-  context.arc(8, 8, 6, top, top + turn);
-  context.stroke();
-  if (percent > 0) {
-    // A solid ring in the current progress colour (the gradient's end stop).
-    const stops = progressColorStops(percent, dark);
-    context.strokeStyle = stops[stops.length - 1][1];
+  const [width, gap] = blockSizes[size] ?? [Math.floor(size / 7), Math.max(1, Math.round(size / 16))];
+  const left = Math.floor((size - blockCount * width - (blockCount - 1) * gap) / 2);
+  const top = Math.round(size / 8), height = size - 2 * top;
+  for (let index = 0; index < blockCount; index++) {
+    const x = left + index * (width + gap);
+    const lit = Math.max(0, Math.min(1, percent / (100 / blockCount) - index));
+    context.globalAlpha = 0.55;
+    context.fillStyle = dark ? "#546b82" : "#a1b8c9";
     context.beginPath();
-    context.arc(8, 8, 6, top, top + turn * percent / 100);
-    context.stroke();
+    context.roundRect(x, top, width, height, width / 3);
+    context.fill();
+    const litHeight = Math.round(height * lit);
+    if (litHeight > 0) {
+      context.globalAlpha = 1;
+      context.fillStyle = progressColor((index + 0.5) / blockCount, dark);
+      context.beginPath();
+      context.roundRect(x, top + height - litHeight, width, litHeight, Math.min(width / 3, litHeight / 2));
+      context.fill();
+    }
   }
   return context.getImageData(0, 0, size, size);
 }

@@ -181,10 +181,3 @@ export function progressColor(position, dark) {
     Math.round(channel + (palette[segment + 1][index] - channel) * mix));
   return `rgb(${channels.join(", ")})`;
 }
-
-export function progressColorStops(percent, dark) {
-  const end = Math.max(0, Math.min(100, percent)) / 100;
-  const positions = [0, 0.5].filter(position => position < end);
-  positions.push(end);
-  return positions.map(position => [position, progressColor(position, dark)]);
-}
