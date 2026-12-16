@@ -5,7 +5,8 @@ import { alarmSounds, defaultAlarmSound } from "./alarms.mjs";
 const byId = id => document.getElementById(id);
 const days = [...document.querySelectorAll("input[name=days]")];
 const form = byId("preferences");
-const theme = byId("theme");
+const themes = [...document.querySelectorAll("input[name=theme]")];
+const themeValue = () => themes.find(input => input.checked)?.value ?? defaults.theme;
 const format = byId("format");
 const countdown = byId("countdown");
 const breakEnabled = byId("break-enabled");
@@ -54,7 +55,7 @@ function readSchedule() {
 }
 
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
-const isDark = () => theme.value === "dark" || (theme.value === "system" && systemDark.matches);
+const isDark = () => themeValue() === "dark" || (themeValue() === "system" && systemDark.matches);
 const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 const clockLabel = value => formatTime(new Date(2000, 0, 1, 0, toMinutes(value)), format.value === "12");
 
@@ -105,7 +106,9 @@ function updatePreview() {
     const kind = minute % 60 === 0 ? "hour" : minute % 30 === 0 ? "half" : "minor";
     scale.push(scaleNode(`tick ${kind}${inShift(minute) ? "" : " past"}`, minute));
   }
-  for (let hour = 0; hour <= 24; hour++) {
+  // Label every hour when there is room, else every second hour (narrow windows).
+  const hourStep = byId("preview-scale").clientWidth / 24 < 24 ? 2 : 1;
+  for (let hour = 0; hour <= 24; hour += hourStep) {
     scale.push(scaleNode(`label${inShift(hour * 60) ? "" : " past"}`, hour * 60, String(hour)));
   }
   byId("preview-scale").replaceChildren(...scale);
@@ -169,13 +172,14 @@ const schedule = preferences.schedule ?? suggestedSchedule;
 days.forEach(day => { day.checked = schedule.days.includes(Number(day.value)); });
 for (const field of ["start", "end", "breakStart", "breakEnd"]) byId(field).value = schedule[field] ?? "";
 breakEnabled.checked = Boolean(schedule.breakStart);
-theme.value = preferences.theme;
-document.documentElement.dataset.theme = theme.value;
+for (const input of themes) input.checked = input.value === preferences.theme;
+document.documentElement.dataset.theme = themeValue();
 format.value = preferences.hour12 ? "12" : "24";
 countdown.checked = preferences.countdown;
 toggleBreak();
 updatePreview();
 systemDark.addEventListener("change", updatePreview);
+addEventListener("resize", updatePreview);
 
 form.addEventListener("input", () => {
   status.textContent = "";
@@ -204,7 +208,7 @@ form.addEventListener("submit", async event => {
 
 let appearanceWrites = Promise.resolve();
 byId("appearance").addEventListener("change", () => {
-  const values = { theme: theme.value, hour12: format.value === "12", countdown: countdown.checked };
+  const values = { theme: themeValue(), hour12: format.value === "12", countdown: countdown.checked };
   document.documentElement.dataset.theme = values.theme;
   updatePreview();
   renderAlarms();
@@ -234,7 +238,7 @@ function selectedAlarmTime() {
   return alarmHour.value && alarmMinute.value ? `${alarmHour.value}:${alarmMinute.value}` : "";
 }
 const alarmStatus = byId("alarm-status");
-const testBeep = byId("test-beep");
+const testSound = byId("test-sound");
 const soundSelect = byId("alarm-sound");
 for (const { id, label } of alarmSounds) soundSelect.add(new Option(label, id));
 const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound });
@@ -257,22 +261,18 @@ soundSelect.addEventListener("change", async () => {
 let alarmTimes = preferences.alarmTimes;
 let alarmWrites = Promise.resolve();
 
+const alarmRow = byId("alarm-row").content.firstElementChild;
 function renderAlarms() {
-  const list = byId("alarm-list");
-  list.replaceChildren();
-  for (const time of alarmTimes) {
+  byId("alarm-list").replaceChildren(...alarmTimes.map(time => {
     const [hours, minutes] = time.split(":").map(Number);
     const label = formatTime(new Date(2000, 0, 1, hours, minutes), format.value === "12");
-    const row = document.createElement("li");
-    const remove = document.createElement("button");
-    remove.className = "secondary";
-    remove.type = "button";
-    remove.textContent = "Remove";
+    const row = alarmRow.cloneNode(true);
+    row.querySelector("strong").textContent = label;
+    const remove = row.querySelector("button");
     remove.setAttribute("aria-label", `Remove ${label} alarm`);
     remove.addEventListener("click", () => saveAlarm(time, false));
-    row.append(label, remove);
-    list.append(row);
-  }
+    return row;
+  }));
 }
 
 function saveAlarm(time, add) {
@@ -304,17 +304,17 @@ alarmForm.addEventListener("submit", event => {
   const time = selectedAlarmTime();
   if (time) saveAlarm(time, true);
 });
-testBeep.addEventListener("click", async () => {
-  testBeep.disabled = true;
+testSound.addEventListener("click", async () => {
+  testSound.disabled = true;
   try {
     const { file } = alarmSounds.find(({ id }) => id === soundSelect.value) ?? alarmSounds[0];
     const audio = new Audio(chrome.runtime.getURL(file));
     await audio.play();
-    alarmStatus.textContent = "Test beep playing.";
+    alarmStatus.textContent = "Test sound playing.";
   } catch {
-    alarmStatus.textContent = "The test beep couldn’t play.";
+    alarmStatus.textContent = "The test sound couldn’t play.";
   } finally {
-    testBeep.disabled = false;
+    testSound.disabled = false;
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
