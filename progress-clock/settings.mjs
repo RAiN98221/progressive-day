@@ -12,6 +12,37 @@ const countdown = byId("countdown");
 const breakEnabled = byId("break-enabled");
 const status = byId("status");
 
+// Success messages show in one toast at the top right; errors stay next to
+// their section. The toast hides after 4 seconds, but not while the pointer
+// or keyboard focus is on it. Dismissing it from the keyboard returns focus
+// to where it came from, since the toast sits at the end of the page.
+const toast = byId("toast");
+let toastTimer, returnFocus = null;
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove("show");
+}
+function armToast(focusInside = toast.contains(document.activeElement)) {
+  clearTimeout(toastTimer);
+  if (!toast.matches(":hover") && !focusInside) toastTimer = setTimeout(hideToast, 4000);
+}
+function showToast(text) {
+  byId("toast-text").textContent = text;
+  toast.classList.add("show");
+  armToast();
+}
+byId("toast-close").addEventListener("click", () => {
+  hideToast();
+  returnFocus?.focus();
+});
+toast.addEventListener("mouseenter", () => clearTimeout(toastTimer));
+toast.addEventListener("focusin", event => {
+  clearTimeout(toastTimer);
+  if (!toast.contains(event.relatedTarget)) returnFocus = event.relatedTarget;
+});
+toast.addEventListener("mouseleave", () => armToast());
+toast.addEventListener("focusout", event => armToast(toast.contains(event.relatedTarget)));
+
 // Sidebar: version, a link to the extension's Chrome page, and the nav link
 // of the section in view marked as current.
 byId("version").textContent = `Version ${chrome.runtime.getManifest().version}`;
@@ -153,6 +184,18 @@ function updatePreview() {
   byId("preview-blocks").setAttribute("aria-label", `Schedule preview: ${summary}`);
 }
 
+// Disables a control while its change saves and returns a function that
+// re-enables it. Chrome drops focus from a disabled control, so focus goes
+// back to it if it had focus.
+function disableWhileSaving(control) {
+  const focused = document.activeElement === control;
+  control.disabled = true;
+  return () => {
+    control.disabled = false;
+    if (focused) control.focus();
+  };
+}
+
 function toggleBreak() {
   byId("break-times").hidden = !breakEnabled.checked;
   for (const id of ["breakStart", "breakEnd"]) {
@@ -194,15 +237,15 @@ form.addEventListener("submit", async event => {
     status.textContent = error;
     return;
   }
-  const button = byId("save-schedule");
-  button.disabled = true;
+  const enable = disableWhileSaving(byId("save-schedule"));
   try {
     await chrome.storage.local.set({ schedule });
-    status.textContent = "Schedule saved.";
+    status.textContent = "";
+    showToast("Schedule saved");
   } catch {
     status.textContent = "The schedule couldn’t be saved. Try again.";
   } finally {
-    button.disabled = false;
+    enable();
   }
 });
 
@@ -216,7 +259,8 @@ byId("appearance").addEventListener("change", () => {
     const feedback = byId("appearance-status");
     try {
       await chrome.storage.local.set(values);
-      feedback.textContent = "Appearance saved.";
+      feedback.textContent = "";
+      showToast("Appearance saved");
     } catch {
       feedback.textContent = "Appearance preferences couldn’t be saved.";
     }
@@ -245,16 +289,17 @@ const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarm
 soundSelect.value = alarmSounds.some(({ id }) => id === alarmSound) ? alarmSound : defaultAlarmSound;
 
 soundSelect.addEventListener("change", async () => {
-  soundSelect.disabled = true;
+  const enable = disableWhileSaving(soundSelect);
   try {
     await chrome.storage.local.set({ alarmSound: soundSelect.value });
-    alarmStatus.textContent = "Alarm sound saved.";
+    alarmStatus.textContent = "";
+    showToast("Alarm sound saved");
   } catch {
     const saved = await chrome.storage.local.get({ alarmSound: defaultAlarmSound }).catch(() => ({ alarmSound: defaultAlarmSound }));
     soundSelect.value = alarmSounds.some(({ id }) => id === saved.alarmSound) ? saved.alarmSound : defaultAlarmSound;
     alarmStatus.textContent = "The alarm sound couldn’t be saved. Try again.";
   } finally {
-    soundSelect.disabled = false;
+    enable();
   }
 });
 
@@ -291,7 +336,8 @@ function saveAlarm(time, add) {
         alarmHour.value = "";
         alarmMinute.value = "";
       }
-      alarmStatus.textContent = add ? "Alarm saved." : "Alarm removed.";
+      alarmStatus.textContent = "";
+      showToast(add ? "Alarm added" : "Alarm removed");
       if (!add) alarmHour.focus();
     } catch {
       alarmStatus.textContent = "The alarm couldn’t be updated. Try again.";
@@ -305,16 +351,17 @@ alarmForm.addEventListener("submit", event => {
   if (time) saveAlarm(time, true);
 });
 testSound.addEventListener("click", async () => {
-  testSound.disabled = true;
+  const enable = disableWhileSaving(testSound);
   try {
     const { file } = alarmSounds.find(({ id }) => id === soundSelect.value) ?? alarmSounds[0];
     const audio = new Audio(chrome.runtime.getURL(file));
     await audio.play();
-    alarmStatus.textContent = "Test sound playing.";
+    alarmStatus.textContent = "";
+    showToast("Test sound playing");
   } catch {
     alarmStatus.textContent = "The test sound couldn’t play.";
   } finally {
-    testSound.disabled = false;
+    enable();
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
