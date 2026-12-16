@@ -132,8 +132,39 @@ const blinkPeriod = 1200;
 // start, one block after another. Each block's delay counts from when the
 // popup opened, so a redraw part-way through carries on where it was.
 const openedAt = Date.now();
-const fillIntro = !alarmTime && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const fillIntro = !alarmTime && !reducedMotion.matches;
 const fillStep = 18, fillFade = 160;
+
+// Switching Day and Workday zooms the scale and the bar between the whole day
+// and the shift: each frame redraws them for a time range part-way between the two.
+const zoomDuration = 420;
+let shownRange = null; // the range the scale and the bar show now
+let zoomFrom = null; // set by a mode switch, picked up by the next render
+let zoom = null; // { from: [start, end], startedAt }
+let zoomFrame = 0;
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+
+function zoomedRange(range) {
+  if (zoomFrom) {
+    const [a, b] = zoomFrom;
+    // Only zoom between ranges that overlap, e.g. not into a shift on another day.
+    zoom = range && a < range[1] && range[0] < b && !reducedMotion.matches ? { from: zoomFrom, startedAt: Date.now() } : null;
+    zoomFrom = null;
+  }
+  if (!zoom) return range;
+  const t = (Date.now() - zoom.startedAt) / zoomDuration;
+  if (t >= 1 || !range) {
+    zoom = null;
+    return range;
+  }
+  zoomFrame ||= requestAnimationFrame(() => {
+    zoomFrame = 0;
+    render();
+  });
+  const k = ease(t);
+  return range.map((end, index) => zoom.from[index] + (end - zoom.from[index]) * k);
+}
 
 function introAnimation(index) {
   const delay = index * fillStep - (Date.now() - openedAt);
@@ -210,7 +241,8 @@ function render() {
   byId("state").textContent = states[result.state] ?? "";
   byId("setup").hidden = result.state !== "setup";
 
-  const range = day ? [result.start, result.end] : result.shift && [result.shift.start, result.shift.end];
+  const range = zoomedRange(day ? [result.start, result.end] : result.shift && [result.shift.start, result.shift.end]);
+  shownRange = range;
   byId("timeline").hidden = !range;
   if (range) {
     const [from, to] = range;
@@ -288,6 +320,7 @@ systemDark.addEventListener("change", render);
 for (const control of controls) {
   control.addEventListener("change", async () => {
     const mode = control.value;
+    zoomFrom = shownRange;
     preferences.mode = mode;
     render();
     try {
