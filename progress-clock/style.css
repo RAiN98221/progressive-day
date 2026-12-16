@@ -24,6 +24,7 @@
   --tick: #465b70;
   --tick-past: #a5b6c5;
   --shift: #1d5dbf;
+  --shift-past: #3e69a4;
   --alarm: #c52034;
   --stripe: #c3d0dc;
   --stripe-gap: #e7edf2;
@@ -58,6 +59,7 @@
   --tick: #c9d6e6;
   --tick-past: #5d6f88;
   --shift: #8fb4ff;
+  --shift-past: #86a0d1;
   --alarm: #ff5a64;
   --stripe: #3a4f66;
   --stripe-gap: #1c2d42;
@@ -91,6 +93,7 @@
     --tick: #c9d6e6;
     --tick-past: #5d6f88;
     --shift: #8fb4ff;
+    --shift-past: #86a0d1;
     --alarm: #ff5a64;
     --stripe: #3a4f66;
     --stripe-gap: #1c2d42;
@@ -147,6 +150,7 @@ header { display: flex; align-items: center; gap: 12px; }
 .scale .label.half { font-size: 9.5px; color: var(--label-past); }
 .scale .label.past { color: var(--label-past); }
 .scale .label.edge { color: var(--shift); font-weight: 700; }
+.scale .label.edge.past { color: var(--shift-past); }
 .scale .label.alarm { color: var(--alarm); }
 .scale .tick { position: absolute; bottom: 0; width: 1px; transform: translateX(-50%); background: var(--tick); }
 .scale .tick.past { background: var(--tick-past); }
@@ -154,6 +158,7 @@ header { display: flex; align-items: center; gap: 12px; }
 .scale .tick.half { height: 4px; }
 .scale .tick.minor { height: 2px; }
 .scale .tick.edge { width: 2px; height: 11px; background: var(--shift); }
+.scale .tick.edge.past { background: var(--shift-past); }
 .scale .tick.alarm { width: 2px; height: 11px; background: var(--alarm); }
 .blocks { display: flex; height: 44px; margin-top: 4px; }
 .block { position: relative; flex: 1; margin: 0 1px; border-radius: 2px; background: var(--block-off); overflow: hidden; }
