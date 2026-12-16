@@ -218,7 +218,10 @@ body:has(.key-popover:popover-open) .help span { background: var(--lcd-ink); bor
 /* The current block blinks; popup.mjs sets the duration and keeps the phase across redraws. */
 .block.now { animation: blink ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .block.now { animation: none; } }
+/* Opening the popup fills the bar from its start; popup.mjs times each block. */
+@keyframes fill-in { from { opacity: 0; transform: scaleY(0.5); } }
+.block .fill, .block.paused { transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) { .block, .block .fill { animation: none !important; } }
 .shift-line { position: relative; height: 10px; margin-top: 5px; }
 .shift-line .segment { position: absolute; top: 3px; height: 3px; border-radius: 2px; background: var(--shift); }
 .shift-line .segment.pause { background: repeating-linear-gradient(90deg, var(--shift) 0 2px, transparent 2px 5px); }

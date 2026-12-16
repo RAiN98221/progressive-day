@@ -48,7 +48,7 @@ DoneAt sets the closest benchmark for shift handling. Day Percent sets it for vi
 
 ## Timeline bar
 
-The bar always has **48 blocks**, spread evenly across whatever span it covers. Finished blocks are lit, the current block lights up gradually, and future blocks are dim, so the empty part of the span stays visible.
+The bar always has **48 blocks**, spread evenly across whatever span it covers. Finished blocks are lit, the current block lights up gradually, and future blocks are dim, so the empty part of the span stays visible. When the popup is opened, the lit blocks and all break blocks fill in from the start of the bar, one after another (about 18 ms apart, each rising and fading in over 160 ms). This is skipped in the alarm window and when reduced motion is on.
 
 | Mode | Span | One block |
 | --- | --- | --- |

@@ -128,8 +128,20 @@ function drawKey(day, dark) {
 // phase comes from the clock; otherwise each redraw would restart it.
 const blinkPeriod = 1200;
 
+// When the popup is opened (not the alarm window), the bar fills in from its
+// start, one block after another. Each block's delay counts from when the
+// popup opened, so a redraw part-way through carries on where it was.
+const openedAt = Date.now();
+const fillIntro = !alarmTime && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fillStep = 18, fillFade = 160;
+
+function introAnimation(index) {
+  const delay = index * fillStep - (Date.now() - openedAt);
+  return fillIntro && delay + fillFade > 0 ? `fill-in ${fillFade}ms ease-out ${delay}ms backwards` : "";
+}
+
 function drawBlocks(blocks, dark) {
-  byId("meter").replaceChildren(...blocks.map(block => {
+  byId("meter").replaceChildren(...blocks.map((block, index) => {
     const node = element("span", "block");
     if (block.current) {
       node.classList.add("now");
@@ -139,11 +151,16 @@ function drawBlocks(blocks, dark) {
     if (block.paused) {
       node.classList.add("paused");
       node.classList.toggle("lit", block.lit > 0);
+      // Every break block fills in with the rest, scheduled ones included. The
+      // current one fills in, then blinks: the later animation wins while it runs.
+      const intro = introAnimation(index);
+      if (intro) node.style.animation = block.current ? `blink ${blinkPeriod}ms ease-in-out ${node.style.animationDelay} infinite, ${intro}` : intro;
       return node;
     }
     const fill = node.appendChild(element("span", "fill"));
     fill.style.background = progressColor(block.color, dark);
     fill.style.opacity = block.current ? 0.3 + 0.7 * block.lit : block.lit >= 1 ? 1 : 0;
+    if (fill.style.opacity > 0) fill.style.animation = introAnimation(index);
     return node;
   }));
 }
