@@ -1,4 +1,5 @@
-import { defaults, dayProgress, workdayProgress, progressColor, duration, formatTime } from "./clock.mjs";
+import { defaults, dayProgress, workdayProgress, progressPercent, progressColor, duration, formatTime } from "./clock.mjs";
+import { drawLogo } from "./logo.mjs";
 import { alarmPrefix, alarmSounds, defaultAlarmSound, defaultAlarmWindow, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
 const monitor = "theme-monitor.html";
@@ -20,14 +21,12 @@ function drawIcon(size, dark, percent) {
   for (let index = 0; index < blockCount; index++) {
     const x = left + index * (width + gap);
     const lit = Math.max(0, Math.min(1, percent / (100 / blockCount) - index));
-    context.globalAlpha = 0.55;
     context.fillStyle = dark ? "#546b82" : "#a1b8c9";
     context.beginPath();
     context.roundRect(x, top, width, height, width / 3);
     context.fill();
     const litHeight = Math.round(height * lit);
     if (litHeight > 0) {
-      context.globalAlpha = 1;
       context.fillStyle = progressColor((index + 0.5) / blockCount, dark);
       context.beginPath();
       context.roundRect(x, top + height - litHeight, width, litHeight, Math.min(width / 3, litHeight / 2));
@@ -37,10 +36,23 @@ function drawIcon(size, dark, percent) {
   return context.getImageData(0, 0, size, size);
 }
 
+// The icon and tooltip redraw just after each minute starts, so a shift's
+// start or end shows on time. Chrome won't fire an alarm sooner than 30 s
+// from now, so the first one may be the minute after next. A missing or
+// drifted alarm (e.g. after the computer slept) is recreated.
+const alarmOffset = 500;
+async function keepProgressAlarm() {
+  const alarm = await chrome.alarms.get(progressAlarm);
+  if (alarm && (alarm.scheduledTime - alarmOffset) % 60000 < 2000) return;
+  const minute = Math.ceil(Date.now() / 60000) * 60000 + alarmOffset;
+  await chrome.alarms.create(progressAlarm, {
+    when: minute - Date.now() < 30000 ? minute + 60000 : minute,
+    periodInMinutes: 1
+  });
+}
+
 async function updateIcon() {
-  if (!await chrome.alarms.get(progressAlarm)) {
-    await chrome.alarms.create(progressAlarm, { periodInMinutes: 1 });
-  }
+  await keepProgressAlarm();
   const { theme, mode, schedule, hour12 } = await chrome.storage.local.get({
     theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12
   });
@@ -62,13 +74,11 @@ async function updateIcon() {
     dark = await readSystemTheme();
   }
   const now = new Date();
-  const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
-  // Round like the popup so both show the same value and colour.
-  const percent = Math.round(Math.max(0, Math.min(100, progress.percent ?? 0)));
+  const percent = progressPercent(now, mode, schedule);
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });
-  // The tooltip shows the time left; it refreshes with the ring, about once a minute.
+  // The tooltip shows the time left; it refreshes with the icon, once a minute.
   await chrome.action.setTitle({ title: `Progressive Day\n${progressSummary(now, mode, schedule, hour12)}` });
 }
 
@@ -188,7 +198,7 @@ async function showAlarm(name, scheduledTime) {
   try {
     await chrome.notifications.create(name, {
       type: "basic",
-      iconUrl: "icon.png",
+      iconUrl: await logoUrl(progressPercent(new Date(), mode, schedule)).catch(() => "icon.png"),
       title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
       message: progressSummary(new Date(), mode, schedule, hour12),
       buttons: [{ title: "Dismiss" }],
@@ -199,6 +209,14 @@ async function showAlarm(name, scheduledTime) {
     if (alarmWindow) await openAlarmWindow(name);
     else await chrome.action.openPopup().catch(() => {});
   }
+}
+
+// The logo with the current percent, as a data URL for the notification.
+async function logoUrl(percent) {
+  const canvas = new OffscreenCanvas(128, 128);
+  drawLogo(canvas.getContext("2d"), percent);
+  const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+  return `data:image/png;base64,${btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""))}`;
 }
 
 // Clicking the notification brings the alarm window forward if it is open;

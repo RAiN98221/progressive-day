@@ -1,4 +1,5 @@
-import { defaults, suggestedSchedule, scheduleError, formatTime, progressColor } from "./clock.mjs";
+import { defaults, suggestedSchedule, scheduleError, formatTime, progressColor, progressPercent } from "./clock.mjs";
+import { drawLogo } from "./logo.mjs";
 
 import { alarmSounds, defaultAlarmSound, defaultAlarmWindow } from "./alarms.mjs";
 
@@ -207,7 +208,7 @@ let preferences;
 try {
   preferences = await chrome.storage.local.get(defaults);
 } catch {
-  preferences = defaults;
+  preferences = { ...defaults };
   status.textContent = "Saved settings couldn’t be loaded.";
 }
 const schedule = preferences.schedule ?? suggestedSchedule;
@@ -378,6 +379,23 @@ testSound.addEventListener("click", async () => {
   } finally {
     enable();
   }
+});
+// The sidebar logo shows the saved mode's percent, like the toolbar icon:
+// redrawn just after each minute starts and when the mode or schedule changes.
+const logo = byId("logo").getContext("2d");
+function drawSidebarLogo() {
+  logo.reset();
+  logo.scale(logo.canvas.width / 128, logo.canvas.height / 128);
+  drawLogo(logo, progressPercent(new Date(), preferences.mode, preferences.schedule));
+}
+(function logoTick() {
+  drawSidebarLogo();
+  setTimeout(logoTick, 60500 - Date.now() % 60000);
+})();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(changes.mode || changes.schedule)) return;
+  for (const key of ["mode", "schedule"]) if (changes[key]) preferences[key] = changes[key].newValue ?? defaults[key];
+  drawSidebarLogo();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !changes.alarmTimes) return;

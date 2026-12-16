@@ -138,6 +138,8 @@ header { display: flex; align-items: center; gap: 12px; }
   flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap;
   font-family: var(--narrow); font-stretch: 75%; font-size: 13px; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase;
 }
+/* The title fits with Bahnschrift (Windows). Wider fallback fonts shrink it, then the switch, to fit (popup.mjs); past that it clips. */
+.popup h1 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .logo { flex: none; transform: rotate(-90deg); fill: none; stroke-width: 3.4; }
 .logo circle { stroke: var(--lcd-line); }
 .logo .arc { stroke: var(--lcd-ink); stroke-linecap: round; stroke-dasharray: 75 100; }
@@ -260,6 +262,7 @@ body:has(.key-popover:popover-open) .help span { background: var(--lcd-ink); bor
   padding: 28px 16px; background: var(--side); color: var(--side-text); border-right: 1px solid var(--side-line);
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+.brand canvas { width: 34px; height: 34px; }
 .brand div { display: flex; flex-direction: column; }
 .brand strong { font-size: 17px; }
 .brand span, .sidebar footer { color: var(--side-muted); font-size: 13px; }

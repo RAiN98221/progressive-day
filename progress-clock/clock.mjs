@@ -181,3 +181,10 @@ export function progressColor(position, dark) {
     Math.round(channel + (palette[segment + 1][index] - channel) * mix));
   return `rgb(${channels.join(", ")})`;
 }
+
+// The percent the toolbar icon, its tooltip and the logo show for the saved
+// mode: rounded like the popup, so they all agree.
+export function progressPercent(now, mode, schedule) {
+  const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
+  return Math.round(Math.max(0, Math.min(100, progress.percent ?? 0)));
+}

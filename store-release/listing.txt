@@ -20,7 +20,7 @@ Permission justifications
 
 storage — Saves display preferences, work schedules, and alarm times locally in Chrome.
 offscreen — Detects the device color scheme and plays the chosen bundled alarm sound for user-configured alarms while the popup is closed.
-alarms — Schedules user-configured daily alarms and refreshes the toolbar icon about once a minute while Chrome is running.
+alarms — Schedules user-configured daily alarms and refreshes the toolbar icon once a minute while Chrome is running.
 notifications — Shows a desktop notification when a user-configured alarm fires, with the alarm time and current progress.
 
 Remote code

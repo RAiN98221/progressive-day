@@ -131,7 +131,9 @@ const blinkPeriod = 1200;
 // When the popup is opened (not the alarm window), the bar fills in from its
 // start, one block after another. Each block's delay counts from when the
 // popup opened, so a redraw part-way through carries on where it was.
-const openedAt = Date.now();
+// Animations are timed with performance.now(), which never steps back when
+// the system clock is adjusted.
+const openedAt = performance.now();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const fillIntro = !alarmTime && !reducedMotion.matches;
 const fillStep = 18, fillFade = 160;
@@ -149,11 +151,11 @@ function zoomedRange(range) {
   if (zoomFrom) {
     const [a, b] = zoomFrom;
     // Only zoom between ranges that overlap, e.g. not into a shift on another day.
-    zoom = range && a < range[1] && range[0] < b && !reducedMotion.matches ? { from: zoomFrom, startedAt: Date.now() } : null;
+    zoom = range && a < range[1] && range[0] < b && !reducedMotion.matches ? { from: zoomFrom, startedAt: performance.now() } : null;
     zoomFrom = null;
   }
   if (!zoom) return range;
-  const t = (Date.now() - zoom.startedAt) / zoomDuration;
+  const t = Math.max(0, (performance.now() - zoom.startedAt) / zoomDuration);
   if (t >= 1 || !range) {
     zoom = null;
     return range;
@@ -167,7 +169,7 @@ function zoomedRange(range) {
 }
 
 function introAnimation(index) {
-  const delay = index * fillStep - (Date.now() - openedAt);
+  const delay = index * fillStep - (performance.now() - openedAt);
   return fillIntro && delay + fillFade > 0 ? `fill-in ${fillFade}ms ease-out ${delay}ms backwards` : "";
 }
 
@@ -256,6 +258,7 @@ function render() {
   }
   // The ? opens the key; it's only offered while the bar is shown.
   byId("help").hidden = !range;
+  fitTitle();
   if (!range && byId("key").matches(":popover-open")) byId("key").hidePopover();
   drawKey(day, dark);
 }
@@ -280,10 +283,28 @@ try {
 } catch {
   showError("Saved settings couldn’t be loaded.");
 }
+// The title is set for Bahnschrift (Windows). Where it isn't installed, a
+// wider fallback font would push it under the mode switch, so shrink it to fit
+// (again once fonts load, and when the ? appears).
+function fitTitle() {
+  const title = byId("title");
+  const overflows = () => title.scrollWidth > title.clientWidth;
+  // The title shrinks first, down to 10px, then the switch, down to 9.5px.
+  for (let size = 13; overflows() && size > 10; size -= 0.5) title.style.fontSize = `${size - 0.5}px`;
+  for (let size = 12; overflows() && size > 9.5; size -= 0.5) {
+    for (const label of document.querySelectorAll(".modes span")) label.style.fontSize = `${size - 0.5}px`;
+  }
+}
+document.fonts.ready.then(fitTitle);
+
 // Redraw just after each second starts, so the clock's seconds change on time.
+// One failed redraw mustn't stop the next.
 (function tick() {
-  render();
-  setTimeout(tick, 1010 - Date.now() % 1000);
+  try {
+    render();
+  } finally {
+    setTimeout(tick, 1010 - Date.now() % 1000);
+  }
 })();
 if (alarmTime) {
   byId("alarm-banner").hidden = false;
