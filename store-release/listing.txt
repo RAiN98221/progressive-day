@@ -8,7 +8,7 @@ Day mode shows today as a ruler-style bar of 48 half-hour blocks with every hour
 
 Workday mode folds the bar to your scheduled shift, with clock-in and clock-out highlighted and any break striped, and shows time until clock-out. Choose your workdays, set start and end times, and optionally pause progress during a scheduled break. Overnight shifts are supported.
 
-Set daily alarms in Settings to hear a short sound of your choice at chosen local times while Chrome is running. Each alarm also shows a desktop notification with your current progress, and opens the popup if Chrome is in front.
+Set daily alarms in Settings to hear a short sound of your choice at chosen local times while Chrome is running. Each alarm also shows a desktop notification with your current progress and opens a small alarm window, so you see it even if notifications are turned off.
 
 Choose Light, Dark, or System appearance, along with a 12-hour or 24-hour clock. Progressive Day works offline. Your work schedule and preferences stay in Chrome's local extension storage.
 

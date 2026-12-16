@@ -7,6 +7,10 @@ export const alarmSounds = [
 export const defaultAlarmSound = alarmSounds[0].id;
 
 export const alarmPrefix = "beep:";
+// Whether an alarm also opens the popup in its own small window (storage key
+// `alarmWindow`). On by default: Chrome can't tell when the OS blocks its
+// notifications, and the window shows either way.
+export const defaultAlarmWindow = true;
 
 export function nextAlarmTime(time, now = new Date()) {
   const [hour, minute] = time.split(":").map(Number);

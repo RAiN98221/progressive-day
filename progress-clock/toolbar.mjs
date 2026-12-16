@@ -1,5 +1,5 @@
 import { defaults, dayProgress, workdayProgress, progressColorStops, duration, formatTime } from "./clock.mjs";
-import { alarmPrefix, alarmSounds, defaultAlarmSound, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
+import { alarmPrefix, alarmSounds, defaultAlarmSound, defaultAlarmWindow, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
 const monitor = "theme-monitor.html";
 const monitorUrl = chrome.runtime.getURL(monitor);
@@ -128,28 +128,72 @@ function alarmSummary(now, mode, schedule, hour12) {
   return progress.next ? `Next shift starts ${formatTime(progress.next, hour12)}` : "No shift scheduled";
 }
 
-// Show a desktop notification for the alarm, and open the popup too when a
-// Chrome window is in front. openPopup rejects without a focused window (and
-// before Chrome 127), so it is best effort; the notification always shows.
-async function showAlarm(name, scheduledTime) {
-  const { mode, schedule, hour12 } = await chrome.storage.local.get({
-    mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12
-  });
-  await chrome.notifications.create(name, {
-    type: "basic",
-    iconUrl: "icon.png",
-    title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
-    message: alarmSummary(new Date(), mode, schedule, hour12),
-    buttons: [{ title: "Dismiss" }],
-    requireInteraction: true,
-    silent: true // The alarm sound plays separately.
-  });
-  await chrome.action.openPopup().catch(() => {});
+// The alarm window is popup.html?alarm=<alarm name> in a small popup-type
+// window. Find the open one, if any.
+const alarmPage = `${chrome.runtime.getURL("popup.html")}?alarm=`;
+async function findAlarmWindow() {
+  const tabs = await chrome.runtime.getContexts({ contextTypes: ["TAB"] });
+  return tabs.find(tab => tab.documentUrl?.startsWith(alarmPage));
 }
 
-// Bring Chrome forward and open the popup when the notification is clicked.
+// Open the alarm window at the top right of the last Chrome window, or reuse
+// the open one for a newer alarm. The page sizes the window to its content.
+async function openAlarmWindow(name) {
+  const url = `popup.html?alarm=${encodeURIComponent(name)}`;
+  const open = await findAlarmWindow();
+  if (open) {
+    await chrome.tabs.update(open.tabId, { url });
+    await chrome.windows.update(open.windowId, { focused: true });
+    return;
+  }
+  const width = 360;
+  let position = {};
+  try {
+    const last = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+    if (last.state === "normal" || last.state === "maximized") {
+      position = { left: last.left + last.width - width - 16, top: last.top + 72 };
+    }
+  } catch {
+    // No browser window: Chrome picks the position.
+  }
+  const window = await chrome.windows.create({ url, type: "popup", width, height: 320, focused: true, ...position });
+  // Windows may refuse to bring the window forward; flash it in the taskbar.
+  if (!window.focused) await chrome.windows.update(window.id, { drawAttention: true }).catch(() => {});
+}
+
+// Show a desktop notification for the alarm, plus the alarm window (or, with
+// that setting off, the toolbar popup). The window covers notifications the
+// OS blocks without telling Chrome. openPopup rejects without a focused
+// window (and before Chrome 127), so it is best effort.
+async function showAlarm(name, scheduledTime) {
+  const { mode, schedule, hour12, alarmWindow } = await chrome.storage.local.get({
+    mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12, alarmWindow: defaultAlarmWindow
+  });
+  try {
+    await chrome.notifications.create(name, {
+      type: "basic",
+      iconUrl: "icon.png",
+      title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
+      message: alarmSummary(new Date(), mode, schedule, hour12),
+      buttons: [{ title: "Dismiss" }],
+      requireInteraction: true,
+      silent: true // The alarm sound plays separately.
+    });
+  } finally {
+    if (alarmWindow) await openAlarmWindow(name);
+    else await chrome.action.openPopup().catch(() => {});
+  }
+}
+
+// Clicking the notification brings the alarm window forward if it is open;
+// otherwise it brings Chrome forward and opens the toolbar popup.
 async function openPopupFromNotification(id) {
   await chrome.notifications.clear(id);
+  const open = await findAlarmWindow();
+  if (open) {
+    await chrome.windows.update(open.windowId, { focused: true });
+    return;
+  }
   try {
     const window = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
     await chrome.windows.update(window.id, { focused: true });
@@ -186,8 +230,12 @@ chrome.alarms.onAlarm.addListener(alarm => {
 chrome.notifications.onClicked.addListener(id => {
   if (id.startsWith(alarmPrefix)) openPopupFromNotification(id);
 });
-chrome.notifications.onButtonClicked.addListener(id => {
-  if (id.startsWith(alarmPrefix)) chrome.notifications.clear(id);
+// The notification's Dismiss also closes the alarm window.
+chrome.notifications.onButtonClicked.addListener(async id => {
+  if (!id.startsWith(alarmPrefix)) return;
+  await chrome.notifications.clear(id);
+  const open = await findAlarmWindow();
+  if (open) await chrome.windows.remove(open.windowId).catch(() => {});
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();

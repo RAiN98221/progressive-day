@@ -1,6 +1,6 @@
 import { defaults, suggestedSchedule, scheduleError, formatTime, progressColor } from "./clock.mjs";
 
-import { alarmSounds, defaultAlarmSound } from "./alarms.mjs";
+import { alarmSounds, defaultAlarmSound, defaultAlarmWindow } from "./alarms.mjs";
 
 const byId = id => document.getElementById(id);
 const days = [...document.querySelectorAll("input[name=days]")];
@@ -285,8 +285,25 @@ const alarmStatus = byId("alarm-status");
 const testSound = byId("test-sound");
 const soundSelect = byId("alarm-sound");
 for (const { id, label } of alarmSounds) soundSelect.add(new Option(label, id));
-const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound });
+const alarmWindowSwitch = byId("alarm-window");
+const { alarmSound, alarmWindow } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound, alarmWindow: defaultAlarmWindow });
 soundSelect.value = alarmSounds.some(({ id }) => id === alarmSound) ? alarmSound : defaultAlarmSound;
+alarmWindowSwitch.checked = alarmWindow;
+
+alarmWindowSwitch.addEventListener("change", async () => {
+  const on = alarmWindowSwitch.checked;
+  const enable = disableWhileSaving(alarmWindowSwitch);
+  try {
+    await chrome.storage.local.set({ alarmWindow: on });
+    alarmStatus.textContent = "";
+    showToast(on ? "Alarm window turned on" : "Alarm window turned off");
+  } catch {
+    alarmWindowSwitch.checked = !on;
+    alarmStatus.textContent = "The alarm window setting couldn’t be saved. Try again.";
+  } finally {
+    enable();
+  }
+});
 
 soundSelect.addEventListener("change", async () => {
   const enable = disableWhileSaving(soundSelect);

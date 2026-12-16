@@ -2,6 +2,7 @@ import {
   defaults, dayProgress, workdayProgress, scheduledShifts, duration, formatTime,
   progressColor, timelineBlocksFor, scaleMarks, alarmsBetween
 } from "./clock.mjs";
+import { alarmPrefix } from "./alarms.mjs";
 
 const byId = id => document.getElementById(id);
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
@@ -11,6 +12,9 @@ const states = { setup: "Set a schedule to see workday progress", before: "Befor
   finished: "Shift complete", off: "Day off" };
 // Below this many pixels per hour the scale keeps hour labels and half-hour ticks only.
 const fineScale = 30;
+// In the alarm window (popup.html?alarm=beep:HH:MM) a banner names the alarm.
+const alarmName = new URLSearchParams(location.search).get("alarm");
+const alarmTime = alarmName?.match(new RegExp(`^${alarmPrefix}(\\d\\d:\\d\\d)$`))?.[1] ?? null;
 
 function element(tag, className, left) {
   const node = document.createElement(tag);
@@ -108,6 +112,10 @@ function render() {
     message = result.state === "before" ? `Starts at ${start} · in ${remaining(next)}` : `Next shift · ${start}`;
   }
   document.documentElement.dataset.theme = preferences.theme;
+  if (alarmTime) {
+    const [hours, minutes] = alarmTime.split(":").map(Number);
+    byId("alarm-title").textContent = `Alarm · ${time(new Date(2000, 0, 1, hours, minutes))}`;
+  }
   controls.forEach(control => { control.checked = control.value === preferences.mode; });
   byId("now").textContent = time(now);
   byId("now").dateTime = now.toISOString();
@@ -167,6 +175,31 @@ try {
 }
 render();
 setInterval(render, 1000);
+if (alarmTime) {
+  byId("alarm-banner").hidden = false;
+  // Dismiss clears the matching notification and closes the window.
+  byId("alarm-dismiss").addEventListener("click", async () => {
+    await chrome.notifications.clear(alarmName).catch(() => {});
+    window.close();
+  });
+  // Fit the window to the popup's width and its content's height now, and
+  // again whenever the content changes size (e.g. switching Day and Workday).
+  // The first fit can't wait for ResizeObserver: a window that opens behind
+  // other apps isn't rendered, so the observer wouldn't fire until it's seen.
+  const windowId = (await chrome.windows.getCurrent().catch(() => null))?.id;
+  const fitWindow = () => {
+    const body = document.body.getBoundingClientRect();
+    chrome.windows.update(windowId, {
+      width: outerWidth - innerWidth + Math.ceil(body.width),
+      height: outerHeight - innerHeight + Math.ceil(body.height)
+    }).catch(() => {}); // Keep the current size.
+  };
+  if (windowId !== undefined) {
+    fitWindow();
+    new ResizeObserver(fitWindow).observe(document.body);
+  }
+  byId("alarm-dismiss").focus();
+}
 window.addEventListener("focus", render);
 systemDark.addEventListener("change", render);
 

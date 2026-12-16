@@ -317,3 +317,10 @@ input[role=switch]:checked::before { transform: translateX(20px); background: va
 }
 .toast button:hover { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .settings .toast { transition: none; } }
+/* Alarm window: popup.html?alarm=... shows this banner above the popup. */
+.alarm-banner {
+  display: flex; align-items: center; gap: 8px; margin: -16px -16px 14px; padding: 10px 12px 10px 16px;
+  background: var(--tile); border-bottom: 1px solid var(--accent-line); color: var(--accent-text);
+}
+.alarm-banner strong { flex: 1; color: var(--text); font-size: 14px; }
+.alarm-banner .primary { padding: 6px 12px; }
