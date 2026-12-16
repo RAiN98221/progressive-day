@@ -33,26 +33,23 @@ async function updateIcon() {
   if (!await chrome.alarms.get(progressAlarm)) {
     await chrome.alarms.create(progressAlarm, { periodInMinutes: 1 });
   }
-  const { theme, mode, schedule } = await chrome.storage.local.get({
-    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule
-  });
+  const { mode, schedule } = await chrome.storage.local.get({ mode: defaults.mode, schedule: defaults.schedule });
+  // The ring has no background, so it follows the colour scheme Chrome's
+  // toolbar uses (the system's), not the extension's Theme setting.
   // Chrome allows one offscreen document. Look at whichever is open, not just
   // the theme monitor: an alarm-audio document can be left behind if the worker
   // stopped during playback, and creating the monitor would then throw.
   const [offscreen] = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
   const monitorOpen = offscreen?.documentUrl === monitorUrl;
-  if (offscreen && (!monitorOpen || theme !== "system")) await chrome.offscreen.closeDocument();
-  let dark = theme === "dark";
-  if (theme === "system") {
-    if (!monitorOpen) {
-      await chrome.offscreen.createDocument({
-        url: monitor,
-        reasons: ["MATCH_MEDIA"],
-        justification: "Match the toolbar icon to the system color scheme."
-      });
-    }
-    dark = await readSystemTheme();
+  if (offscreen && !monitorOpen) await chrome.offscreen.closeDocument();
+  if (!monitorOpen) {
+    await chrome.offscreen.createDocument({
+      url: monitor,
+      reasons: ["MATCH_MEDIA"],
+      justification: "Match the toolbar icon to the system color scheme."
+    });
   }
+  const dark = await readSystemTheme();
   const now = new Date();
   const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
   // Round like the popup so both show the same value and colour.
@@ -238,7 +235,7 @@ chrome.notifications.onButtonClicked.addListener(async id => {
   if (open) await chrome.windows.remove(open.windowId).catch(() => {});
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();
+  if (area === "local" && (changes.mode || changes.schedule)) refresh();
   if (area === "local" && changes.alarmTimes) enqueue(syncBeepAlarms);
 });
 chrome.runtime.onMessage.addListener((message, sender) => {
