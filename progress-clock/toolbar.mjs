@@ -33,8 +33,8 @@ async function updateIcon() {
   if (!await chrome.alarms.get(progressAlarm)) {
     await chrome.alarms.create(progressAlarm, { periodInMinutes: 1 });
   }
-  const { theme, mode, schedule } = await chrome.storage.local.get({
-    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule
+  const { theme, mode, schedule, hour12 } = await chrome.storage.local.get({
+    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12
   });
   // Chrome allows one offscreen document. Look at whichever is open, not just
   // the theme monitor: an alarm-audio document can be left behind if the worker
@@ -60,6 +60,8 @@ async function updateIcon() {
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });
+  // The tooltip shows the time left; it refreshes with the ring, about once a minute.
+  await chrome.action.setTitle({ title: `Progressive Day\n${progressSummary(now, mode, schedule, hour12)}` });
 }
 
 // The monitor can miss the first message while its script is still loading, so
@@ -114,18 +116,24 @@ async function playBeep() {
   }
 }
 
-// The alarm notification's one-line summary, e.g. "60% of today · 9h 36m until midnight".
-function alarmSummary(now, mode, schedule, hour12) {
+// One line for the toolbar tooltip and the alarm notification,
+// e.g. "60% of today · 9h 36m until midnight".
+function progressSummary(now, mode, schedule, hour12) {
   if (mode !== "workday") {
     const { percent, end } = dayProgress(now);
     return `${Math.round(percent)}% of today · ${duration(end - now)} until midnight`;
   }
   const progress = workdayProgress(now, schedule);
-  if (progress.state === "working" || progress.state === "break") {
-    return `${Math.round(progress.percent)}% of shift · ${duration(progress.end - now)} until ${formatTime(progress.end, hour12)}`;
-  }
-  if (progress.state === "finished") return "Shift complete";
-  return progress.next ? `Next shift starts ${formatTime(progress.next, hour12)}` : "No shift scheduled";
+  const percent = `${Math.round(progress.percent ?? 0)}% of shift`;
+  if (progress.state === "working") return `${percent} · ${duration(progress.end - now)} until ${formatTime(progress.end, hour12)}`;
+  if (progress.state === "break") return `${percent} · On break, back in ${duration(progress.resume - now)} · ends ${formatTime(progress.end, hour12)}`;
+  if (progress.state === "setup") return "Set your work hours in Settings";
+  const finished = progress.state === "finished" ? "Shift complete · " : "";
+  if (!progress.next) return `${finished}No shift scheduled`;
+  const next = new Date(progress.next);
+  const weekday = next.toDateString() === now.toDateString() ? "" : `${new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(next)} `;
+  if (progress.state === "before") return `Starts at ${formatTime(next, hour12)} · in ${duration(next - now)}`;
+  return `${finished}Next shift ${weekday}${formatTime(next, hour12)}`;
 }
 
 // The alarm window is popup.html?alarm=<alarm name> in a small popup-type
@@ -174,7 +182,7 @@ async function showAlarm(name, scheduledTime) {
       type: "basic",
       iconUrl: "icon.png",
       title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
-      message: alarmSummary(new Date(), mode, schedule, hour12),
+      message: progressSummary(new Date(), mode, schedule, hour12),
       buttons: [{ title: "Dismiss" }],
       requireInteraction: true,
       silent: true // The alarm sound plays separately.
@@ -238,7 +246,7 @@ chrome.notifications.onButtonClicked.addListener(async id => {
   if (open) await chrome.windows.remove(open.windowId).catch(() => {});
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();
+  if (area === "local" && (changes.theme || changes.mode || changes.schedule || changes.hour12)) refresh();
   if (area === "local" && changes.alarmTimes) enqueue(syncBeepAlarms);
 });
 chrome.runtime.onMessage.addListener((message, sender) => {
