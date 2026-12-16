@@ -9,11 +9,8 @@ let updates = Promise.resolve();
 function drawIcon(size, dark, percent) {
   const context = new OffscreenCanvas(size, size).getContext("2d");
   context.scale(size / 16, size / 16);
-  context.fillStyle = dark ? "#0e1b2b" : "#e0edf5";
-  context.beginPath();
-  context.roundRect(0, 0, 16, 16, 2.5);
-  context.fill();
 
+  // Just the ring on a transparent background, so it sits on Chrome's toolbar.
   const top = -Math.PI / 2;
   const turn = 2 * Math.PI;
   context.lineWidth = 2.5;
