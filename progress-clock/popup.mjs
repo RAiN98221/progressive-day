@@ -56,13 +56,21 @@ function drawScale(from, to, now, { fold, alarms }) {
   byId("scale").replaceChildren(...nodes);
 }
 
+// The current block blinks. Blocks are redrawn every second, so the blink's
+// phase comes from the clock; otherwise each redraw would restart it.
+const blinkPeriod = 1200;
+
 function drawBlocks(blocks, dark) {
   byId("meter").replaceChildren(...blocks.map(block => {
     const node = element("span", "block");
+    if (block.current) {
+      node.classList.add("now");
+      node.style.animationDuration = `${blinkPeriod}ms`;
+      node.style.animationDelay = `-${Date.now() % blinkPeriod}ms`;
+    }
     if (block.paused) {
       node.classList.add("paused");
       node.classList.toggle("lit", block.lit > 0);
-      node.classList.toggle("now", block.current);
       return node;
     }
     const fill = node.appendChild(element("span", "fill"));
