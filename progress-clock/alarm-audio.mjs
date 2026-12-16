@@ -1,14 +1,15 @@
-import { alarmSounds, defaultAlarmSound } from "./alarms.mjs";
+import { alarmSounds } from "./alarms.mjs";
 
+// Offscreen documents only get chrome.runtime (no chrome.storage), so the
+// worker sends the chosen sound's file with the message.
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type !== "play-beep") return;
-  playAlarmSound(respond).catch(() => respond(false));
+  const file = alarmSounds.find(sound => sound.file === message.file)?.file ?? alarmSounds[0].file;
+  playAlarmSound(file, respond).catch(() => respond(false));
   return true;
 });
 
-async function playAlarmSound(respond) {
-  const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound });
-  const file = (alarmSounds.find(({ id }) => id === alarmSound) ?? alarmSounds[0]).file;
+async function playAlarmSound(file, respond) {
   const sound = new Audio(file);
   sound.addEventListener("ended", () => respond(true), { once: true });
   sound.addEventListener("error", () => respond(false), { once: true });

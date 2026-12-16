@@ -6,7 +6,7 @@ Progressive Day gives people two answers from the Chrome toolbar. **Day** shows 
 
 The original inspiration is Daylight Machines’ Linear Clock. Its horizontal display turns the day into a scale you can read at a glance. Forty-eight half-hour blocks fill from midnight, with the current block gradually lighting up. Its schedule mode uses color to distinguish intervals such as work and lunch. [JC Torres, Yanko Design, November 13, 2026](https://www.yankodesign.com/2026/11/13/daylight-machines-linear-clock-turns-24-hours-into-a-glowing-progress-bar/)
 
-Translate the ruler-like scale into a compact Chrome popup. Use a continuous fill with three reference labels in Day mode so the bar shows where the current time falls in the day. Keep Workday focused on the configured shift, with an explicit break label and resume countdown. A segmented display or colored schedule overlay can be explored after testing readability at popup size.
+Translate the ruler-like scale into a compact Chrome popup. The bar is the main design element: 48 thin blocks under a ruler-style time scale, as on the device. Day mode spans the whole day. Workday mode folds the same bar to the configured shift. Everything else in the popup stays visually secondary.
 
 ## Competitive review
 
@@ -36,22 +36,43 @@ DoneAt sets the closest benchmark for shift handling. Day Percent sets it for vi
 
 ## Launch design
 
-[Current UI mockup](progress-clock-ui-v4.png) shows the Day timeline, Workday and On break views, and Scheduled break settings.
+[Popup redesign mockups](https://claude.ai/artifact/T62YHvWiZgiAg8URGwBH7D) (December 11, 2026) show Day mode, the four Workday states, Workday settings and the alternatives that were not chosen. They are dark-theme only. The light theme uses the same layout with the existing light tokens.
 
-1. **Toolbar.** A teal ring with a thick stroke opens the popup over the current page. It uses the extension’s theme and shows progress for the selected Day or Workday mode. It refreshes when the mode or schedule changes and about once a minute while Chrome is running. In Workday mode, the ring pauses during a scheduled break and stays empty until a schedule is saved. The extension listing shows how to pin it.
-2. **Popup.** Use a teal horizontal progress bar on a slate track in the compact navy popup. Add a keyboard-accessible **Day / Workday** switch under the header. Remember the last view. Show the current time, a labeled progress percentage and a countdown with an explicit endpoint. Day can read **60% of today · 9h 36m until midnight**. Workday can read **60% of shift · 3h 12m until 6:00 PM** for a 10 AM to 6 PM shift at 2:48 PM.
-3. **Time scale.** In Day mode, place **Midnight · Noon · Midnight** under the bar. Position labels using their actual timestamps, including on daylight saving transition days. In Workday mode, keep the configured clock-out time in the countdown and show **On break** while the bar is paused.
-4. **Settings tab.** The gear opens theme (System, Light or Dark), time format, and show or hide countdown. Add schedule controls for start time, end time, workdays and one optional **Scheduled break** with the hint “Pause workday progress during this time.” Support one recurring schedule. Show a preview of the configured hours. Day mode is usable immediately. Opening Workday before setup shows **Set work hours**.
+1. **Toolbar.** A thick-stroke ring on a transparent background opens the popup over the current page. Its colours follow the system light or dark scheme, like Chrome’s toolbar, whatever the extension’s Theme setting. It shows progress for the selected Day or Workday mode as a solid color that shifts from blue to red as progress grows. It refreshes when the mode or schedule changes and about once a minute while Chrome is running. In Workday mode, the ring pauses during a scheduled break and stays empty until a schedule is saved. The extension listing shows how to pin it.
+2. **Popup.** The progress bar is the largest element. The header holds the title, a compact keyboard-accessible **Day / Workday** pill switch and the settings gear. Remember the last view. Above the bar, one row shows the labeled percentage and a small current time without seconds. Below it, a quiet caption shows the countdown with an explicit endpoint. Day can read **60% of today · 9h 36m until midnight**. Workday can read **60% of shift · 3h 12m until 6:00 PM** for a 10 AM to 6 PM shift at 2:48 PM.
+3. **Timeline bar.** See [Timeline bar](#timeline-bar).
+4. **Settings tab.** The gear opens theme (System, Light or Dark), time format, and show or hide countdown. Add schedule controls for start time, end time, workdays and one optional **Scheduled break** with the hint “Pause workday progress during this time.” Support one recurring schedule. Show a preview of the configured hours as a 24-hour bar: every hour labeled (every second hour when the bar is too narrow), ticks every 15 minutes, hours inside the shift bright and the rest dimmed, work blocks in the progress palette, the break striped, and the start and end flagged under the bar. Day mode is usable immediately. Opening Workday before setup shows **Set work hours**.
+   - **Layout.** A dark sidebar holds the logo, jump links to **Schedule**, **Alarms** and **Appearance** (the link for the section in view is marked current), the version number and **Manage in Chrome**, which opens the extension's Chrome page. Each section is a card with an icon tile, title and one-line description. Under 760 px wide the sidebar becomes a top bar.
+   - **Controls.** Each setting is a row with a leading icon. Workdays are pill chips with a check mark when on. The break and countdown are switches, and the break times sit in an inset under the break switch. Theme is a three-way segmented control. Buttons, chips, switches and focus rings use the teal accent; blue stays the shift colour in the preview, and the bar keeps the blue-to-purple-to-red palette.
+   - **Feedback.** Successful saves (schedule, alarm added or removed, alarm sound, appearance, test sound) show one toast at the top right with a check icon and a dismiss button. It hides after 4 seconds but stays while hovered or focused. Errors stay inline under their section.
+
+## Timeline bar
+
+The bar always has **48 blocks**, spread evenly across whatever span it covers. Finished blocks are lit, the current block lights up gradually, and future blocks are dim, so the empty part of the span stays visible.
+
+| Mode | Span | One block |
+| --- | --- | --- |
+| Day | Local midnight to the next midnight | 30 minutes (about 29 or 31 on daylight saving days) |
+| Workday, 8-hour shift | Shift start to shift end | 10 minutes |
+| Workday, 12-hour shift | Shift start to shift end | 15 minutes |
+
+- **Scale.** A ruler sits above the bar. Every hour is labeled in a narrow font with 24-hour numbers, whatever the time format setting. Hours already passed are dimmed. Long ticks mark hours and medium ticks mark half hours. When an hour gets at least 30 px, Workday mode adds short ticks every 10 minutes and small **:30** labels. Place every label and tick at its actual timestamp, so the repeated or skipped hour shows correctly on daylight saving days. Overnight shift labels wrap at midnight (22, 23, 0, 1 …).
+- **Colour.** Each block takes the blue → purple → red palette at its position in the span. In Day mode, a given time of day always has the same colour. In Workday mode, colour follows worked time, so the break does not use up colour. Break blocks are striped. During a break, the current break block is outlined.
+- **Markers.** Blue always means the shift and red always means an alarm.
+  - In Day mode, a thin blue line under the bar spans today's shift, with ticks at clock-in and clock-out and a dotted gap for the break. It is hidden on days off and before setup.
+  - In Workday mode, the bar edges are the shift. The first and last hour labels and their ticks are blue and bold, with no extra time text.
+  - Each saved alarm inside the span adds a red tick at its exact time. An alarm on the hour also turns that hour's label red.
+  - A small key under the caption explains whichever markers are visible.
 
 ## Workday states
 
 | State | Display |
 | --- | --- |
-| Before work | Starts at 9:00 AM with time until start |
+| Before work | **Before work** in place of the percentage, today's shift as an empty bar, and the start time with time until start |
 | Working | Percent of scheduled working time elapsed, time until clock-out and the scheduled end |
-| On break | On break, time until work resumes and a paused progress bar |
-| Shift finished | Shift complete, with the next scheduled start |
-| Day off | Day off, with the next scheduled start |
+| On break | Percent paused with an **On break** pill, time until work resumes and the clock-out time |
+| Shift finished | **Shift complete**, the finished shift as a full bar, and the next scheduled start |
+| Day off | **Day off**, the next shift as an empty bar, and the next scheduled start |
 
 The workday bar measures elapsed scheduled work divided by total scheduled work, excluding the break. The clock-out countdown measures actual time until the scheduled end and includes any upcoming break. For a 9 AM to 5 PM shift with lunch from noon to 1 PM, the bar stays at about 43% through lunch. At 12:30 PM the break view shows 30 minutes until work resumes.
 
@@ -59,7 +80,7 @@ For overnight shifts, the selected weekday is the start day. A Friday 10 PM to S
 
 ## Daily alarms
 
-Settings supports multiple local alarm times, each repeating daily. Users can remove an alarm or test the bundled two-tone beep. Chrome plays the beep with the popup closed. A delayed alarm can play within five minutes of its scheduled time. Older missed alarms are skipped.
+Settings supports multiple local alarm times, each repeating daily. Users can remove an alarm, choose one of four bundled sounds (Classic Beep, Soft Chime, Double Beep or Bright Ping) and play it with **Test sound**. Chrome plays the chosen sound with the popup closed. When an alarm fires, a desktop notification shows the alarm time and a one-line progress summary for the selected mode, such as **60% of today · 9h 36m until midnight**. It stays until the user clicks **Dismiss** or closes it. Each alarm also opens an **alarm window**: the popup in its own small window at the top right of the Chrome window, under a banner with the alarm time and **Dismiss**. Chrome can't tell when the operating system blocks its notifications, so the window makes sure the alarm is seen. It is on by default and can be turned off in Settings (**Alarm window**). A newer alarm reuses the open window. Dismissing either the window or the notification closes both; clicking the notification brings the window forward. With the alarm window off, clicking the notification brings Chrome forward and opens the toolbar popup, and the popup also opens directly if a Chrome window is in front when the alarm fires. That needs Chrome 127 or later; older versions show only the notification. A delayed alarm can play within five minutes of its scheduled time. Older missed alarms are skipped.
 
 ## Delivery and validation
 

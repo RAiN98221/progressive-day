@@ -1,5 +1,5 @@
-import { defaults, dayProgress, workdayProgress, progressColorStops } from "./clock.mjs";
-import { alarmPrefix, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
+import { defaults, dayProgress, workdayProgress, progressColorStops, duration, formatTime } from "./clock.mjs";
+import { alarmPrefix, alarmSounds, defaultAlarmSound, defaultAlarmWindow, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
 const monitor = "theme-monitor.html";
 const monitorUrl = chrome.runtime.getURL(monitor);
@@ -9,11 +9,8 @@ let updates = Promise.resolve();
 function drawIcon(size, dark, percent) {
   const context = new OffscreenCanvas(size, size).getContext("2d");
   context.scale(size / 16, size / 16);
-  context.fillStyle = dark ? "#0e1b2b" : "#e0edf5";
-  context.beginPath();
-  context.roundRect(0, 0, 16, 16, 2.5);
-  context.fill();
 
+  // Just the ring on a transparent background, so it sits on Chrome's toolbar.
   const top = -Math.PI / 2;
   const turn = 2 * Math.PI;
   context.lineWidth = 2.5;
@@ -22,6 +19,7 @@ function drawIcon(size, dark, percent) {
   context.arc(8, 8, 6, top, top + turn);
   context.stroke();
   if (percent > 0) {
+    // A solid ring in the current progress colour (the gradient's end stop).
     const stops = progressColorStops(percent, dark);
     context.strokeStyle = stops[stops.length - 1][1];
     context.beginPath();
@@ -35,41 +33,59 @@ async function updateIcon() {
   if (!await chrome.alarms.get(progressAlarm)) {
     await chrome.alarms.create(progressAlarm, { periodInMinutes: 1 });
   }
-  const { theme, mode, schedule } = await chrome.storage.local.get({
-    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule
-  });
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: ["OFFSCREEN_DOCUMENT"],
-    documentUrls: [monitorUrl]
-  });
-  let dark = theme === "dark";
-  if (theme === "system") {
-    if (!contexts.length) {
-      await chrome.offscreen.createDocument({
-        url: monitor,
-        reasons: ["MATCH_MEDIA"],
-        justification: "Match the toolbar icon to the system color scheme."
-      });
-    }
-    dark = await chrome.runtime.sendMessage({ type: "read-system-theme" });
-  } else if (contexts.length) {
-    await chrome.offscreen.closeDocument();
+  const { mode, schedule } = await chrome.storage.local.get({ mode: defaults.mode, schedule: defaults.schedule });
+  // The ring has no background, so it follows the colour scheme Chrome's
+  // toolbar uses (the system's), not the extension's Theme setting.
+  // Chrome allows one offscreen document. Look at whichever is open, not just
+  // the theme monitor: an alarm-audio document can be left behind if the worker
+  // stopped during playback, and creating the monitor would then throw.
+  const [offscreen] = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
+  const monitorOpen = offscreen?.documentUrl === monitorUrl;
+  if (offscreen && !monitorOpen) await chrome.offscreen.closeDocument();
+  if (!monitorOpen) {
+    await chrome.offscreen.createDocument({
+      url: monitor,
+      reasons: ["MATCH_MEDIA"],
+      justification: "Match the toolbar icon to the system color scheme."
+    });
   }
+  const dark = await readSystemTheme();
   const now = new Date();
   const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
-  const percent = progress.percent ?? 0;
+  // Round like the popup so both show the same value and colour.
+  const percent = Math.round(Math.max(0, Math.min(100, progress.percent ?? 0)));
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });
+}
+
+// The monitor can miss the first message while its script is still loading, so
+// retry briefly, then fall back to light rather than failing the icon update.
+async function readSystemTheme() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const dark = await chrome.runtime.sendMessage({ type: "read-system-theme" });
+      if (typeof dark === "boolean") return dark;
+    } catch {
+      // No listener yet; wait and retry.
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  console.warn("Progressive Day could not read the system color scheme; using light");
+  return false;
 }
 
 function refresh() {
   enqueue(updateIcon);
 }
 
-function enqueue(operation) {
+function enqueue(operation, label = operation.name) {
   const result = updates.then(operation);
-  updates = result.catch(error => console.error("Progressive Day background operation failed", error));
+  // Log the original message and stack: the Errors page otherwise points only
+  // at this line, which hides where the failure happened.
+  updates = result.catch(error => console.error(
+    `Progressive Day ${label || "background operation"} failed: ${error?.message ?? error}\n${error?.stack ?? ""}`
+  ));
   return result;
 }
 
@@ -84,12 +100,103 @@ async function playBeep() {
       justification: "Play the sound for a user-configured alarm."
     });
     try {
-      if (!await chrome.runtime.sendMessage({ type: "play-beep" })) throw new Error("Alarm audio could not play");
+      const { alarmSound } = await chrome.storage.local.get({ alarmSound: defaultAlarmSound });
+      const file = (alarmSounds.find(({ id }) => id === alarmSound) ?? alarmSounds[0]).file;
+      if (!await chrome.runtime.sendMessage({ type: "play-beep", file })) throw new Error("Alarm audio could not play");
     } finally {
       await chrome.offscreen.closeDocument();
     }
   } finally {
     refresh();
+  }
+}
+
+// A one-line summary like the popup caption, e.g. "60% of today · 9h 36m until midnight".
+function alarmSummary(now, mode, schedule, hour12) {
+  if (mode !== "workday") {
+    const { percent, end } = dayProgress(now);
+    return `${Math.round(percent)}% of today · ${duration(end - now)} until midnight`;
+  }
+  const progress = workdayProgress(now, schedule);
+  if (progress.state === "working" || progress.state === "break") {
+    return `${Math.round(progress.percent)}% of shift · ${duration(progress.end - now)} until ${formatTime(progress.end, hour12)}`;
+  }
+  if (progress.state === "finished") return "Shift complete";
+  return progress.next ? `Next shift starts ${formatTime(progress.next, hour12)}` : "No shift scheduled";
+}
+
+// The alarm window is popup.html?alarm=<alarm name> in a small popup-type
+// window. Find the open one, if any.
+const alarmPage = `${chrome.runtime.getURL("popup.html")}?alarm=`;
+async function findAlarmWindow() {
+  const tabs = await chrome.runtime.getContexts({ contextTypes: ["TAB"] });
+  return tabs.find(tab => tab.documentUrl?.startsWith(alarmPage));
+}
+
+// Open the alarm window at the top right of the last Chrome window, or reuse
+// the open one for a newer alarm. The page sizes the window to its content.
+async function openAlarmWindow(name) {
+  const url = `popup.html?alarm=${encodeURIComponent(name)}`;
+  const open = await findAlarmWindow();
+  if (open) {
+    await chrome.tabs.update(open.tabId, { url });
+    await chrome.windows.update(open.windowId, { focused: true });
+    return;
+  }
+  const width = 360;
+  let position = {};
+  try {
+    const last = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+    if (last.state === "normal" || last.state === "maximized") {
+      position = { left: last.left + last.width - width - 16, top: last.top + 72 };
+    }
+  } catch {
+    // No browser window: Chrome picks the position.
+  }
+  const window = await chrome.windows.create({ url, type: "popup", width, height: 320, focused: true, ...position });
+  // Windows may refuse to bring the window forward; flash it in the taskbar.
+  if (!window.focused) await chrome.windows.update(window.id, { drawAttention: true }).catch(() => {});
+}
+
+// Show a desktop notification for the alarm, plus the alarm window (or, with
+// that setting off, the toolbar popup). The window covers notifications the
+// OS blocks without telling Chrome. openPopup rejects without a focused
+// window (and before Chrome 127), so it is best effort.
+async function showAlarm(name, scheduledTime) {
+  const { mode, schedule, hour12, alarmWindow } = await chrome.storage.local.get({
+    mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12, alarmWindow: defaultAlarmWindow
+  });
+  try {
+    await chrome.notifications.create(name, {
+      type: "basic",
+      iconUrl: "icon.png",
+      title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
+      message: alarmSummary(new Date(), mode, schedule, hour12),
+      buttons: [{ title: "Dismiss" }],
+      requireInteraction: true,
+      silent: true // The alarm sound plays separately.
+    });
+  } finally {
+    if (alarmWindow) await openAlarmWindow(name);
+    else await chrome.action.openPopup().catch(() => {});
+  }
+}
+
+// Clicking the notification brings the alarm window forward if it is open;
+// otherwise it brings Chrome forward and opens the toolbar popup.
+async function openPopupFromNotification(id) {
+  await chrome.notifications.clear(id);
+  const open = await findAlarmWindow();
+  if (open) {
+    await chrome.windows.update(open.windowId, { focused: true });
+    return;
+  }
+  try {
+    const window = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+    await chrome.windows.update(window.id, { focused: true });
+    await chrome.action.openPopup({ windowId: window.id });
+  } catch {
+    // No browser window to open it in, or this Chrome can't open popups.
   }
 }
 
@@ -108,11 +215,27 @@ chrome.alarms.onAlarm.addListener(alarm => {
     if (!alarmTimes.includes(time)) return;
     const now = new Date();
     await chrome.alarms.create(alarm.name, { when: nextAlarmTime(time, now) });
-    if (now - alarm.scheduledTime <= 5 * 60 * 1000) await playBeep();
-  });
+    if (now - alarm.scheduledTime > 5 * 60 * 1000) return;
+    try {
+      await showAlarm(alarm.name, alarm.scheduledTime);
+    } finally {
+      // A notification failure must not stop the sound.
+      await playBeep();
+    }
+  }, `alarm ${alarm.name}`);
+});
+chrome.notifications.onClicked.addListener(id => {
+  if (id.startsWith(alarmPrefix)) openPopupFromNotification(id);
+});
+// The notification's Dismiss also closes the alarm window.
+chrome.notifications.onButtonClicked.addListener(async id => {
+  if (!id.startsWith(alarmPrefix)) return;
+  await chrome.notifications.clear(id);
+  const open = await findAlarmWindow();
+  if (open) await chrome.windows.remove(open.windowId).catch(() => {});
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.theme || changes.mode || changes.schedule)) refresh();
+  if (area === "local" && (changes.mode || changes.schedule)) refresh();
   if (area === "local" && changes.alarmTimes) enqueue(syncBeepAlarms);
 });
 chrome.runtime.onMessage.addListener((message, sender) => {

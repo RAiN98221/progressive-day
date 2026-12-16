@@ -13,3 +13,6 @@
 .env
 .env.*
 *.pem
+
+# Local Claude Code guidance
+/CLAUDE.md
