@@ -184,9 +184,9 @@ body:has(.key-popover:popover-open) .help span { background: var(--lcd-ink); bor
 #state { font-family: var(--narrow); font-stretch: 75%; font-size: 17px; line-height: 1.1; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .divider { flex: none; align-self: stretch; width: 1px; background: var(--lcd-line); }
 /* Seven-segment digits drawn by popup.mjs. Unlit segments stay faintly visible. */
-.reading svg { display: block; overflow: visible; }
-.reading polygon, .reading rect { fill: var(--lcd-ghost); }
-.reading .on { fill: var(--lcd-ink); }
+.reading svg, .alarm-banner svg { display: block; overflow: visible; }
+.reading polygon, .reading rect, .alarm-banner polygon, .alarm-banner rect { fill: var(--lcd-ghost); }
+.reading .on, .alarm-banner .on { fill: var(--lcd-ink); }
 .clock { flex: none; display: flex; align-items: flex-end; gap: 5px; }
 .lcd-period { display: flex; flex-direction: column; gap: 1px; font-size: 8px; line-height: 1; font-weight: 700; letter-spacing: 0.04em; color: var(--lcd-ghost-text); }
 .lcd-period .on { color: var(--lcd-ink); }
@@ -400,10 +400,19 @@ input[role=switch]:checked::before { transform: translateX(20px); background: va
 }
 .toast button:hover { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .settings .toast { transition: none; } }
-/* Alarm window: popup.html?alarm=... shows this banner above the popup. */
-.alarm-banner {
-  display: flex; align-items: center; gap: 8px; margin: -10px -10px 10px; padding: 10px 12px 10px 16px;
-  background: var(--tile); border-bottom: 1px solid var(--accent-line); color: var(--accent-text);
+/* Alarm window: popup.html?alarm=... shows this banner as the panel's top row, with the alarm time in LCD digits. */
+.alarm-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--lcd-line); }
+.alarm-banner svg { flex: none; }
+.alarm-label, .alarm-banner .primary {
+  font-family: var(--narrow); font-stretch: 75%; line-height: 1.2; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
 }
-.alarm-banner strong { flex: 1; color: var(--text); font-size: 14px; }
-.alarm-banner .primary { padding: 6px 12px; }
+.alarm-label { flex: 1; font-size: 13px; }
+.alarm-banner .primary { padding: 5px 9px; border-radius: 6px; font-size: 12px; }
+/* While the alarm window is open the clock's backlight, in the bar's colours (popup.mjs), breathes. */
+.alarming #now { position: relative; isolation: isolate; }
+.alarming #now::before {
+  content: ""; position: absolute; inset: -4px -8px; z-index: -1; border-radius: 10px;
+  background: var(--backlight); filter: blur(5px); animation: breathe 2.4s ease-in-out infinite;
+}
+@keyframes breathe { 50% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .alarming #now::before { animation: none; } }

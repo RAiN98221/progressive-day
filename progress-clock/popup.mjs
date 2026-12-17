@@ -101,17 +101,23 @@ function showDigits(digits, text) {
 const timeDigits = segmentDisplay(byId("lcd-time"), "88:88", 20);
 const secondDigits = segmentDisplay(byId("lcd-seconds"), "88", 11);
 const percentDigits = segmentDisplay(byId("lcd-percent"), "888", 22);
+const alarmDigits = alarmTime && segmentDisplay(byId("alarm-time"), "88:88", 20);
+
+const two = value => String(value).padStart(2, "0");
+
+// Shows hours and minutes on a clock's digits, and lights its AM or PM
+// (`prefix` names the period's elements). 12-hour time leaves the first slot
+// blank before 10; 24-hour time pads with 0.
+function showTime(digits, prefix, hours, minutes) {
+  showDigits(digits, (preferences.hour12 ? String(hours % 12 || 12).padStart(2, " ") : two(hours)) + two(minutes));
+  byId(`${prefix}-period`).hidden = !preferences.hour12;
+  byId(`${prefix}-pm`).classList.toggle("on", hours >= 12);
+  byId(`${prefix}-am`).classList.toggle("on", hours < 12);
+}
 
 function drawClock(now) {
-  const two = value => String(value).padStart(2, "0");
-  const hours = now.getHours();
-  // 12-hour time leaves the first slot blank before 10; 24-hour time pads with 0.
-  const hour = preferences.hour12 ? String(hours % 12 || 12).padStart(2, " ") : two(hours);
-  showDigits(timeDigits, hour + two(now.getMinutes()));
+  showTime(timeDigits, "lcd", now.getHours(), now.getMinutes());
   showDigits(secondDigits, two(now.getSeconds()));
-  byId("lcd-period").hidden = !preferences.hour12;
-  byId("lcd-pm").classList.toggle("on", hours >= 12);
-  byId("lcd-am").classList.toggle("on", hours < 12);
   byId("now-text").textContent = formatTime(now, preferences.hour12);
   byId("now").dateTime = now.toISOString();
 }
@@ -227,7 +233,10 @@ function render() {
   document.documentElement.dataset.theme = preferences.theme;
   if (alarmTime) {
     const [hours, minutes] = alarmTime.split(":").map(Number);
-    byId("alarm-title").textContent = `Alarm · ${time(new Date(2000, 0, 1, hours, minutes))}`;
+    showTime(alarmDigits, "alarm", hours, minutes);
+    byId("alarm-text").textContent = ` · ${time(new Date(2000, 0, 1, hours, minutes))}`;
+    // The clock's backlight takes the bar's colours.
+    byId("now").style.setProperty("--backlight", `linear-gradient(90deg, ${[0, 0.5, 1].map(stop => `color-mix(in srgb, ${progressColor(stop, dark)} 24%, transparent)`).join(", ")})`);
   }
   controls.forEach(control => { control.checked = control.value === preferences.mode; });
   drawClock(now);
@@ -308,6 +317,7 @@ document.fonts.ready.then(fitTitle);
 })();
 if (alarmTime) {
   byId("alarm-banner").hidden = false;
+  document.body.classList.add("alarming");
   // Dismiss clears the matching notification and closes the window.
   byId("alarm-dismiss").addEventListener("click", async () => {
     await chrome.notifications.clear(alarmName).catch(() => {});
@@ -318,12 +328,14 @@ if (alarmTime) {
   // The first fit can't wait for ResizeObserver: a window that opens behind
   // other apps isn't rendered, so the observer wouldn't fire until it's seen.
   const windowId = (await chrome.windows.getCurrent().catch(() => null))?.id;
-  const fitWindow = () => {
+  const fitWindow = async () => {
     const body = document.body.getBoundingClientRect();
-    chrome.windows.update(windowId, {
-      width: outerWidth - innerWidth + Math.ceil(body.width),
-      height: outerHeight - innerHeight + Math.ceil(body.height)
-    }).catch(() => {}); // Keep the current size.
+    try {
+      await chrome.windows.update(windowId, {
+        width: outerWidth - innerWidth + Math.ceil(body.width),
+        height: outerHeight - innerHeight + Math.ceil(body.height)
+      });
+    } catch {} // Keep the current size. A size Chrome rejects throws before any promise.
   };
   if (windowId !== undefined) {
     fitWindow();
