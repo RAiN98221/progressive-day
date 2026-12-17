@@ -266,12 +266,13 @@ chrome.alarms.onAlarm.addListener(alarm => {
 chrome.notifications.onClicked.addListener(id => {
   if (id.startsWith(alarmPrefix)) openPopupFromNotification(id);
 });
-// The notification's Dismiss also closes the alarm window.
+// The notification's Dismiss also closes the alarm window, unless a newer
+// alarm has taken the window over.
 chrome.notifications.onButtonClicked.addListener(async id => {
   if (!id.startsWith(alarmPrefix)) return;
   await chrome.notifications.clear(id);
   const open = await findAlarmWindow();
-  if (open) await chrome.windows.remove(open.windowId).catch(() => {});
+  if (open?.documentUrl === alarmPage + encodeURIComponent(id)) await chrome.windows.remove(open.windowId).catch(() => {});
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.theme || changes.mode || changes.schedule || changes.hour12 || changes.autoDay)) refresh();

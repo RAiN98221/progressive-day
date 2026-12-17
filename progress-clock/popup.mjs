@@ -323,9 +323,11 @@ document.fonts.ready.then(fitTitle);
 if (alarmTime) {
   byId("alarm-banner").hidden = false;
   document.body.classList.add("alarming");
-  // Dismiss clears the matching notification and closes the window.
+  // Dismiss clears every alarm notification (a newer alarm reuses this
+  // window, so older ones may still be up) and closes the window.
   byId("alarm-dismiss").addEventListener("click", async () => {
-    await chrome.notifications.clear(alarmName).catch(() => {});
+    const shown = await chrome.notifications.getAll().catch(() => ({}));
+    await Promise.all(Object.keys(shown).filter(id => id.startsWith(alarmPrefix)).map(id => chrome.notifications.clear(id).catch(() => {})));
     window.close();
   });
   // Fit the window to the popup's width and its content's height now, and
