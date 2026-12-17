@@ -1,5 +1,5 @@
 import {
-  defaults, dayProgress, workdayProgress, scheduledShifts, formatTime,
+  defaults, dayProgress, workdayProgress, autoDayReason, autoDayTags, scheduledShifts, formatTime,
   progressColor, timelineBlocksFor, scaleMarks, alarmsBetween
 } from "./clock.mjs";
 import { alarmPrefix } from "./alarms.mjs";
@@ -151,6 +151,9 @@ let shownRange = null; // the range the scale and the bar show now
 let zoomFrom = null; // set by a mode switch, picked up by the next render
 let zoom = null; // { from: [start, end], startedAt }
 let zoomFrame = 0;
+// After the shift, Workday mode can show the day (autoDay). Clicking Workday
+// then shows the finished shift until the popup closes.
+let peekWorkday = false;
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
 function zoomedRange(range) {
@@ -226,7 +229,8 @@ function drawShiftLine(from, to, now) {
 
 function render() {
   const now = new Date();
-  const day = preferences.mode !== "workday";
+  const autoDay = !peekWorkday && autoDayReason(now, preferences.mode, preferences.schedule, preferences.autoDay);
+  const day = preferences.mode !== "workday" || Boolean(autoDay);
   const dark = preferences.theme === "dark" || (preferences.theme === "system" && systemDark.matches);
   const time = value => formatTime(value, preferences.hour12);
   const result = day ? dayProgress(now) : workdayProgress(now, preferences.schedule);
@@ -238,7 +242,7 @@ function render() {
     // The clock's backlight takes the bar's colours.
     byId("now").style.setProperty("--backlight", `linear-gradient(90deg, ${[0, 0.5, 1].map(stop => `color-mix(in srgb, ${progressColor(stop, dark)} 24%, transparent)`).join(", ")})`);
   }
-  controls.forEach(control => { control.checked = control.value === preferences.mode; });
+  controls.forEach(control => { control.checked = control.value === (day ? "day" : "workday"); });
   drawClock(now);
 
   const showPercent = day || result.state === "working" || result.state === "break";
@@ -247,7 +251,8 @@ function render() {
   byId("percent-text").textContent = `${percent}%`;
   showDigits(percentDigits, String(percent).padStart(3, " "));
   byId("unit").textContent = day ? "of today" : "of shift";
-  byId("paused").hidden = result.state !== "break";
+  byId("tag").hidden = !autoDay && result.state !== "break";
+  byId("tag").textContent = autoDay ? autoDayTags[autoDay] : "On break";
   byId("state").hidden = showPercent;
   byId("state").textContent = states[result.state] ?? "";
   byId("setup").hidden = result.state !== "setup";
@@ -354,6 +359,13 @@ for (const control of controls) {
   control.addEventListener("change", async () => {
     const mode = control.value;
     zoomFrom = shownRange;
+    // While Workday shows the day, the switch only peeks at the shift: the
+    // saved mode stays Workday.
+    if (autoDayReason(new Date(), preferences.mode, preferences.schedule, preferences.autoDay)) {
+      peekWorkday = mode === "workday";
+      render();
+      return;
+    }
     preferences.mode = mode;
     render();
     try {

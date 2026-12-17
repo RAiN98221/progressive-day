@@ -1,5 +1,5 @@
 export const defaults = {
-  mode: "day", theme: "system", hour12: true, schedule: null, alarmTimes: []
+  mode: "day", theme: "system", hour12: true, schedule: null, alarmTimes: [], autoDay: false
 };
 
 export const suggestedSchedule = {
@@ -182,9 +182,21 @@ export function progressColor(position, dark) {
   return `rgb(${channels.join(", ")})`;
 }
 
+// With autoDay on (Settings: "Show the day after work"), Workday mode shows the
+// whole day once today's shift is over and on days off; the saved mode stays
+// Workday, so the shift is back the next working day. Returns "finished" or
+// "off" while that applies, otherwise null. autoDayTags label the two cases.
+export const autoDayTags = { finished: "Shift done", off: "Day off" };
+export function autoDayReason(now, mode, schedule, autoDay) {
+  if (mode !== "workday" || !autoDay) return null;
+  const { state } = workdayProgress(now, schedule);
+  return state === "finished" || state === "off" ? state : null;
+}
+
 // The percent the toolbar icon, its tooltip and the logo show for the saved
-// mode: rounded like the popup, so they all agree.
-export function progressPercent(now, mode, schedule) {
-  const progress = mode === "workday" ? workdayProgress(now, schedule) : dayProgress(now);
+// mode (or the day, while autoDay applies): rounded like the popup, so they all agree.
+export function progressPercent(now, mode, schedule, autoDay = false) {
+  const workday = mode === "workday" && !autoDayReason(now, mode, schedule, autoDay);
+  const progress = workday ? workdayProgress(now, schedule) : dayProgress(now);
   return Math.round(Math.max(0, Math.min(100, progress.percent ?? 0)));
 }

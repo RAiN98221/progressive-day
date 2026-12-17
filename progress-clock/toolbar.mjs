@@ -1,4 +1,4 @@
-import { defaults, dayProgress, workdayProgress, progressPercent, progressColor, duration, formatTime } from "./clock.mjs";
+import { defaults, dayProgress, workdayProgress, autoDayReason, autoDayTags, progressPercent, progressColor, duration, formatTime } from "./clock.mjs";
 import { drawLogo } from "./logo.mjs";
 import { alarmPrefix, alarmSounds, defaultAlarmSound, defaultAlarmWindow, nextAlarmTime, syncBeepAlarms } from "./alarms.mjs";
 
@@ -53,8 +53,8 @@ async function keepProgressAlarm() {
 
 async function updateIcon() {
   await keepProgressAlarm();
-  const { theme, mode, schedule, hour12 } = await chrome.storage.local.get({
-    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12
+  const { theme, mode, schedule, hour12, autoDay } = await chrome.storage.local.get({
+    theme: defaults.theme, mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12, autoDay: defaults.autoDay
   });
   // Chrome allows one offscreen document. Look at whichever is open, not just
   // the theme monitor: an alarm-audio document can be left behind if the worker
@@ -74,12 +74,12 @@ async function updateIcon() {
     dark = await readSystemTheme();
   }
   const now = new Date();
-  const percent = progressPercent(now, mode, schedule);
+  const percent = progressPercent(now, mode, schedule, autoDay);
   await chrome.action.setIcon({
     imageData: Object.fromEntries([16, 24, 32].map(size => [size, drawIcon(size, dark, percent)]))
   });
   // The tooltip shows the time left; it refreshes with the icon, once a minute.
-  await chrome.action.setTitle({ title: `Progressive Day\n${progressSummary(now, mode, schedule, hour12)}` });
+  await chrome.action.setTitle({ title: `Progressive Day\n${progressSummary(now, mode, schedule, hour12, autoDay)}` });
 }
 
 // The monitor can miss the first message while its script is still loading, so
@@ -135,11 +135,13 @@ async function playBeep() {
 }
 
 // One line for the toolbar tooltip and the alarm notification,
-// e.g. "60% of today · 9h 36m until midnight".
-function progressSummary(now, mode, schedule, hour12) {
-  if (mode !== "workday") {
+// e.g. "60% of today · 9h 36m until midnight", or after the shift with autoDay
+// on, "Shift done · 75% of today · 6h until midnight".
+function progressSummary(now, mode, schedule, hour12, autoDay) {
+  const auto = autoDayReason(now, mode, schedule, autoDay);
+  if (mode !== "workday" || auto) {
     const { percent, end } = dayProgress(now);
-    return `${Math.round(percent)}% of today · ${duration(end - now)} until midnight`;
+    return `${auto ? `${autoDayTags[auto]} · ` : ""}${Math.round(percent)}% of today · ${duration(end - now)} until midnight`;
   }
   const progress = workdayProgress(now, schedule);
   const percent = `${Math.round(progress.percent ?? 0)}% of shift`;
@@ -192,15 +194,15 @@ async function openAlarmWindow(name) {
 // OS blocks without telling Chrome. openPopup rejects without a focused
 // window (and before Chrome 127), so it is best effort.
 async function showAlarm(name, scheduledTime) {
-  const { mode, schedule, hour12, alarmWindow } = await chrome.storage.local.get({
-    mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12, alarmWindow: defaultAlarmWindow
+  const { mode, schedule, hour12, autoDay, alarmWindow } = await chrome.storage.local.get({
+    mode: defaults.mode, schedule: defaults.schedule, hour12: defaults.hour12, autoDay: defaults.autoDay, alarmWindow: defaultAlarmWindow
   });
   try {
     await chrome.notifications.create(name, {
       type: "basic",
-      iconUrl: await logoUrl(progressPercent(new Date(), mode, schedule)).catch(() => "icon.png"),
+      iconUrl: await logoUrl(progressPercent(new Date(), mode, schedule, autoDay)).catch(() => "icon.png"),
       title: `Alarm · ${formatTime(new Date(scheduledTime), hour12)}`,
-      message: progressSummary(new Date(), mode, schedule, hour12),
+      message: progressSummary(new Date(), mode, schedule, hour12, autoDay),
       buttons: [{ title: "Dismiss" }],
       requireInteraction: true,
       silent: true // The alarm sound plays separately.
@@ -272,7 +274,7 @@ chrome.notifications.onButtonClicked.addListener(async id => {
   if (open) await chrome.windows.remove(open.windowId).catch(() => {});
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.theme || changes.mode || changes.schedule || changes.hour12)) refresh();
+  if (area === "local" && (changes.theme || changes.mode || changes.schedule || changes.hour12 || changes.autoDay)) refresh();
   if (area === "local" && changes.alarmTimes) enqueue(syncBeepAlarms);
 });
 chrome.runtime.onMessage.addListener((message, sender) => {

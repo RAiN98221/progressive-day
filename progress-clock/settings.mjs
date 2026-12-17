@@ -10,6 +10,7 @@ const themes = [...document.querySelectorAll("input[name=theme]")];
 const themeValue = () => themes.find(input => input.checked)?.value ?? defaults.theme;
 const format = byId("format");
 const breakEnabled = byId("break-enabled");
+const autoDaySwitch = byId("auto-day");
 const status = byId("status");
 
 // Success messages show in one toast at the top right; errors stay next to
@@ -218,10 +219,26 @@ breakEnabled.checked = Boolean(schedule.breakStart);
 for (const input of themes) input.checked = input.value === preferences.theme;
 document.documentElement.dataset.theme = themeValue();
 format.value = preferences.hour12 ? "12" : "24";
+autoDaySwitch.checked = preferences.autoDay;
 toggleBreak();
 updatePreview();
 systemDark.addEventListener("change", updatePreview);
 addEventListener("resize", updatePreview);
+
+// Saved on change, apart from the schedule's Save button.
+autoDaySwitch.addEventListener("change", async () => {
+  const on = autoDaySwitch.checked;
+  const enable = disableWhileSaving(autoDaySwitch);
+  try {
+    await chrome.storage.local.set({ autoDay: on }); // The storage listener below redraws the logo.
+    showToast(on ? "Day after work turned on" : "Day after work turned off");
+  } catch {
+    autoDaySwitch.checked = !on;
+    status.textContent = "That setting couldn’t be saved. Try again.";
+  } finally {
+    enable();
+  }
+});
 
 form.addEventListener("input", () => {
   status.textContent = "";
@@ -386,15 +403,15 @@ const logo = byId("logo").getContext("2d");
 function drawSidebarLogo() {
   logo.reset();
   logo.scale(logo.canvas.width / 128, logo.canvas.height / 128);
-  drawLogo(logo, progressPercent(new Date(), preferences.mode, preferences.schedule));
+  drawLogo(logo, progressPercent(new Date(), preferences.mode, preferences.schedule, preferences.autoDay));
 }
 (function logoTick() {
   drawSidebarLogo();
   setTimeout(logoTick, 60500 - Date.now() % 60000);
 })();
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !(changes.mode || changes.schedule)) return;
-  for (const key of ["mode", "schedule"]) if (changes[key]) preferences[key] = changes[key].newValue ?? defaults[key];
+  if (area !== "local" || !(changes.mode || changes.schedule || changes.autoDay)) return;
+  for (const key of ["mode", "schedule", "autoDay"]) if (changes[key]) preferences[key] = changes[key].newValue ?? defaults[key];
   drawSidebarLogo();
 });
 chrome.storage.onChanged.addListener((changes, area) => {

@@ -43,7 +43,7 @@ DoneAt sets the closest benchmark for shift handling. Day Percent sets it for vi
 3. **Timeline bar.** See [Timeline bar](#timeline-bar).
 4. **Settings tab.** The gear opens theme (System, Light or Dark) and time format. Add schedule controls for start time, end time, workdays and one optional **Scheduled break** with the hint “Pause workday progress during this time.” Support one recurring schedule. Show a preview of the configured hours as a 24-hour bar: every hour labeled (every second hour when the bar is too narrow), ticks every 15 minutes, hours inside the shift bright and the rest dimmed, work blocks in the progress palette, the break striped, and the start and end flagged under the bar. Day mode is usable immediately. Opening Workday before setup shows **Set work hours**.
    - **Layout.** A dark sidebar holds the logo (showing the current percent), jump links to **Schedule**, **Alarms** and **Appearance** (the link for the section in view is marked current), the version number and **Manage in Chrome**, which opens the extension's Chrome page. Each section is a card with an icon tile, title and one-line description. Under 760 px wide the sidebar becomes a top bar.
-   - **Controls.** Each setting is a row with a leading icon. Workdays are pill chips with a check mark when on. The break and the alarm window are switches, and the break times sit in an inset under the break switch. Theme is a three-way segmented control. Buttons, chips, switches and focus rings use the teal accent; blue stays the shift colour in the preview, and the bar keeps the blue-to-purple-to-red palette.
+   - **Controls.** Each setting is a row with a leading icon. Workdays are pill chips with a check mark when on. The break, **Show the day after work** and the alarm window are switches, and the break times sit in an inset under the break switch. Theme is a three-way segmented control. Buttons, chips, switches and focus rings use the teal accent; blue stays the shift colour in the preview, and the bar keeps the blue-to-purple-to-red palette.
    - **Feedback.** Successful saves (schedule, alarm added or removed, alarm sound, appearance, test sound) show one toast at the top right with a check icon and a dismiss button. It hides after 4 seconds but stays while hovered or focused. Errors stay inline under their section.
 
 ## Timeline bar
@@ -73,6 +73,8 @@ The bar always has **48 blocks**, spread evenly across whatever span it covers. 
 | On break | Percent paused with an **On break** tag |
 | Shift finished | **Shift complete** and the finished shift as a full bar |
 | Day off | **Day off** and the next shift as an empty bar |
+
+**Show the day after work** (Settings, Schedule; off by default). When it is on, Workday mode shows the whole day once today’s shift is finished and on days off: the switch lights **Day**, and a **Shift done** or **Day off** tag sits next to the percent. The saved mode stays Workday, so before the next shift (from midnight) the popup shows the shift again. Clicking **Workday** meanwhile shows the finished shift until the popup closes. The toolbar icon, its tooltip (e.g. **Shift done · 75% of today · 6h until midnight**), the settings logo and alarm notifications follow the same rule.
 
 The workday bar measures elapsed scheduled work divided by total scheduled work, excluding the break. The time left in alarm notifications measures actual time until the scheduled end and includes any upcoming break. For a 9 AM to 5 PM shift with lunch from noon to 1 PM, the bar stays at about 43% through lunch.
 
